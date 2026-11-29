@@ -7,6 +7,11 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>変形菌の森</title>
+    <!-- 文字は、誰にも読みやすいUD(ユニバーサルデザイン)書体 BIZ UDPゴシック。
+         読み込めない環境(オフラインなど)では、下のfont-familyの順に、端末の書体を使う -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/p5@1.9.4/lib/p5.min.js"></script>
     <style>
       :root {
@@ -30,7 +35,10 @@
         height: 100%;
         background: var(--bg);
         color: var(--text);
-        font-family: "Hiragino Sans", "Yu Gothic", "Segoe UI", sans-serif;
+        font-family: "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+          "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", "Noto Sans CJK JP", Meiryo, sans-serif;
+        -webkit-text-size-adjust: 100%; /* iPadを回転させても、文字の大きさが勝手に変わらないようにする */
+        text-size-adjust: 100%;
         overscroll-behavior: none;
       }
 
@@ -357,24 +365,48 @@
       #morphFill { height: 100%; width: 0; background: var(--slime); }
       #morphTick { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.85); }
 
-      /* 解説ダイアログ */
-      #explainDialog {
-        width: min(620px, calc(100vw - 32px));
-        max-height: calc(100dvh - 48px);
-        overflow: auto;
-        padding: 24px 26px;
-        border: 1px solid rgba(240, 235, 221, 0.25);
-        border-radius: 20px;
-        background: rgba(16, 25, 23, 0.97);
-        color: #f0ebdd;
-        font-size: 1.05rem;
-        line-height: 1.8;
+      /* ===== 文字の調整 ===== */
+      /* ボタンは、そのままだと端末の標準の書体になるので、ページと同じ書体にそろえる */
+      button, dialog { font-family: inherit; }
+
+      /* 数字は等幅にして、時間が増えるたびに枠の幅がずれないようにする */
+      #elapsedTime, #morphLabel, #starveLabel, #morphStage { font-variant-numeric: tabular-nums; }
+
+      /* 小さい文字を、少し大きくする */
+      .label { font-size: 0.9rem; }
+
+      /* 日本語の改行を、不自然な位置で切れにくくする(対応していないブラウザでは、無視される) */
+      .help-panel, #explainDialog {
+        line-break: strict;
+        word-break: auto-phrase;
+        text-wrap: pretty;
       }
-      #explainDialog::backdrop { background: rgba(0, 0, 0, 0.6); }
-      #explainDialog h2 { margin: 0 0 12px; font-size: 1.35rem; }
-      #explainDialog ol { margin: 0 0 12px; padding-left: 1.4em; }
-      #explainDialog li { margin-bottom: 8px; }
-      #explainDialog .note { font-size: 0.9rem; opacity: 0.8; margin: 0 0 16px; }
+
+      /* 解説ダイアログ */
+      /* 解説.png を画面に収めて表示し、その下に閉じるボタンを置く */
+      #explainDialog {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        max-width: none;
+        max-height: none;
+        overflow: visible;
+      }
+      #explainDialog[open] {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+      }
+      #explainDialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+      #explainImg {
+        display: block;
+        max-width: calc(100vw - 32px);
+        max-height: calc(100dvh - 120px);
+        width: auto;
+        height: auto;
+        border-radius: 12px;
+      }
     </style>
   </head>
   <body>
@@ -404,8 +436,8 @@
         </div>
 
         <div class="hud-right">
-          <button id="resetBtn" type="button">リセット</button>
-          <button id="observeBtn" class="button-secondary" type="button" style="display: none;">もう一度観察する</button>
+          <button id="resetBtn" type="button">タイトルへ</button>
+          <button id="observeBtn" class="button-secondary" type="button">もう一度観察する</button>
         </div>
       </div>
 
@@ -421,7 +453,7 @@
 
       <div class="help-panel">
         <div id="statusMessage">観察中です。</div>
-        画面をタップして餌(オートミール)を置いてください。<br />
+        画面をタップして餌（オートミール）を置いてください。<br />
         変形菌はカビやキノコではなく、アメーバの仲間です。時間の流れは早送りです。
       </div>
       </div>
@@ -429,17 +461,8 @@
     </div>
 
     <!-- 子実体ができたあとに開く解説 -->
-    <dialog id="explainDialog" aria-labelledby="explainTitle">
-      <h2 id="explainTitle">いま見たこと</h2>
-      <ol>
-        <li><strong>変形体は、1つの大きな細胞です。</strong>カビやキノコではなく、アメーバの仲間です。</li>
-        <li><strong>餌を食べて広がります。</strong>餌(オートミール)の成分を感じ取って進み、食べると餌は減っていきます。</li>
-        <li><strong>餌がなくなると、飢えます。</strong>動き続けながら、少しずつ体が細くなります。飢餓が数日(目安は約72時間)続くと、胞子をつくる準備ができます。</li>
-        <li><strong>短い光の刺激が引き金になります。</strong>光を受けたあと、約10時間は見た目が変わりません。</li>
-        <li><strong>全体が子実体に変わります。</strong>光の刺激から約18時間で、変形体は集まって子実体になり、中に胞子ができます。</li>
-        <li><strong>その先があります。</strong>胞子が飛び散り、条件が合うと、小さなアメーバのような細胞が生まれます。それが合体して、また変形体になります。</li>
-      </ol>
-      <p class="note">時間は早送りで、数字は実験でよく使われるモジホコリの報告をもとにした目安です。種や条件で変わります。この展示の動きは、分かりやすいように単純にしてあります。</p>
+    <dialog id="explainDialog" aria-label="解説">
+      <img id="explainImg" src="img/解説.png" alt="変形菌の解説">
       <button id="explainClose" class="button-primary" type="button">閉じる</button>
     </dialog>
 
@@ -474,7 +497,7 @@
         // 変形体全体の濃さ(倍率)。1.0で標準、大きいほどはっきり見える(最大で不透明)
         slimeOpacity: 1.3,
 
-        // ----- 餌(オートミール) -----
+        // ----- 餌（オートミール） -----
         // フレークの色
         food: [245, 238, 221],
         // フレークの下の影
@@ -555,7 +578,7 @@
         if (typeof ResizeObserver !== 'undefined') {
           new ResizeObserver(() => syncCanvasSize()).observe(canvasParent);
         }
-        pixelDensity(1);
+        pixelDensity(Math.min(window.devicePixelRatio || 1, 2)); // 高解像度の画面でも、絵がぼやけないようにする
         noFill();
         strokeCap(ROUND);
         strokeJoin(ROUND);
@@ -567,7 +590,7 @@
 
         resetButton = document.getElementById('resetBtn');
         document.querySelector('.time-display .label').textContent = `観察開始から(早送り:1秒＝${HOURS_PER_SEC}時間)`;
-        // リセットを押すと、トップページ(index.html)に戻る
+        // 「タイトルへ」を押すと、トップページ(index.html)に戻る
         document.getElementById('resetBtn').addEventListener('click', () => {
           location.href = 'index.html';
         });
@@ -607,7 +630,6 @@
         observationStartedAt = performance.now();
         document.getElementById('statusMessage').textContent = '観察中です。';
         document.getElementById('fructifyBtn').style.display = 'inline-flex';
-        document.getElementById('observeBtn').style.display = 'none';
         updateTimeDisplay();
 
         const centerX = dishCenter.x;
@@ -780,8 +802,11 @@
         }
       }
 
+      let freezeFrame = 0; // 光の刺激の瞬間のフレーム。以後、変形体の揺れを止めるのに使う
+
       function startFructification() {
         if (state !== 'observe' || !isCompetent()) return;
+        freezeFrame = frameCount;
         lightFlashAt = millis(); // 短い光の刺激
         state = 'fructifying';
         fructificationStart = millis();
@@ -813,7 +838,6 @@
         const message = document.getElementById('statusMessage');
         message.textContent = '子実体形成を開始しました…';
         document.getElementById('fructifyBtn').style.display = 'none';
-        document.getElementById('observeBtn').style.display = 'inline-flex';
       }
 
       function resetToObserve() {
@@ -870,7 +894,7 @@
               const d = Math.hypot(b.x - tip.x, b.y - tip.y);
               if (d < best) { best = d; tx = b.x; ty = b.y; }
             }
-            const pull = fructificationPhase > 0 ? 0.00035 * (1 - fructificationPhase * 0.5) : 0;
+            const pull = 0; // 子実体の形成中は、先端を動かさない
             tip.vx += (tx - tip.x) * pull - tip.vx * 0.05;
             tip.vy += (ty - tip.y) * pull - tip.vy * 0.05;
             tip.x += tip.vx * dt * 60;
@@ -884,7 +908,6 @@
             state = 'fruited';
             const message = document.getElementById('statusMessage');
             message.textContent = '子実体ができました！';
-            document.getElementById('observeBtn').style.display = 'none';
             document.getElementById('fructifyBtn').style.display = 'none';
           }
           return;
@@ -996,7 +1019,7 @@
         const dish = dishRadius * 2;
 
         // シャーレの外側の暗い影(ゆっくり揺らして、森の暗がりの雰囲気を出す)
-        const glow = sin(frameCount * 0.02) * 8;
+        const glow = sin((state === 'observe' ? frameCount : freezeFrame) * 0.02) * 8; // 子実体の形成中は、揺らさない
         fill(...COLORS.dishOuterShadow);
         noStroke();
         circle(cx, cy, dish * 1.3 + glow);
@@ -1131,6 +1154,8 @@
       }
 
       function drawSlime() {
+        // 子実体の形成中は、揺れを止める(動きはイージングだけにする)
+        const tf = state === 'observe' ? frameCount : freezeFrame;
         // 通常時の変形菌は、非常に細い管状のネットワークとして描く
         // 変形体は全体が子実体に変わるため、形の変化が進むにつれて消えていく
         const fade = state === 'fruited' ? 0 : state === 'fructifying' ? 1 - smoothstep(0.2, 0.9, fructificationPhase) : 1;
@@ -1143,8 +1168,8 @@
         for (const edge of slimeEdges) {
           const a = edge.a;
           const b = edge.b;
-          const sway = sin(frameCount * 0.014 + edge.phase + a.pulse * 0.7) * 1.2;
-          const alpha = 140 + sin(frameCount * 0.03 + edge.phase) * 18;
+          const sway = sin(tf * 0.014 + edge.phase + a.pulse * 0.7) * 1.2;
+          const alpha = 140 + sin(tf * 0.03 + edge.phase) * 18;
           strokeSmooth(
             a, b, sway, sway,
             constrain(alpha * 0.8 * COLORS.slimeOpacity * fade, 0, 255), edge.thickness * 0.9 * shrink,
@@ -1165,7 +1190,7 @@
         }
 
         for (const tip of slimeTips) {
-          const pulse = 1 + sin(frameCount * 0.09 + tip.branchPhase) * 0.22;
+          const pulse = 1 + sin(tf * 0.09 + tip.branchPhase) * 0.22;
           noStroke();
           fill(...COLORS.slimeTip, constrain(150 * COLORS.slimeOpacity * fade, 0, 255));
           circle(tip.x, tip.y, 3.4 * pulse);
@@ -1203,9 +1228,6 @@
       function updateStatus() {
         const btn = document.getElementById('fructifyBtn');
         const ff = document.getElementById('ffBtn');
-        // 「もう一度観察する」は、光の刺激のあと(形成中・完成後)に表示する
-        document.getElementById('observeBtn').style.display = state !== 'observe' ? 'inline-flex' : 'none';
-
         // 子実体の形成ゲージ(形成中と完成後に表示)
         const morph = document.getElementById('morphGauge');
         morph.style.display = state === 'observe' ? 'none' : 'block';
@@ -1214,11 +1236,11 @@
           document.getElementById('morphFill').style.width = (hh / MORPH_END_H) * 100 + '%';
           document.getElementById('morphTick').style.left = (MORPH_START_H / MORPH_END_H) * 100 + '%';
           document.getElementById('morphLabel').textContent = state === 'fruited'
-            ? `子実体ができた(${MORPH_END_H}時間分)`
+            ? `子実体ができた（${MORPH_END_H}時間分）`
             : `子実体を形成中 ${Math.floor(hh)} / ${MORPH_END_H}時間`;
           document.getElementById('morphStage').textContent = state === 'fruited'
             ? '完成'
-            : hh < MORPH_START_H ? '準備中:見た目は変わりません' : '形が変わっています';
+            : hh < MORPH_START_H ? '準備中：見た目は変わりません' : '形が変わっています';
         }
 
         // 子実体ができたら、解説ボタンを表示する
@@ -1227,7 +1249,7 @@
         const competent = isCompetent();
         let msg;
         if (state === 'observe') {
-          if (!everFed) msg = '変形体は、1つの細胞が大きく広がった姿です。餌(オートミール)を置くと、その方向へ進みます。';
+          if (!everFed) msg = '変形体は、1つの細胞が大きく広がった姿です。餌（オートミール）を置くと、その方向へ進みます。';
           else if (isFoodOutOfReach()) msg = '餌が遠くて、変形体が気づけません。変形体は餌から出る成分を感じ取って進むので、近くに置いてみよう。';
           else if (foods.length > 0) msg = foodNarration();
           else if (!competent) msg = '餌がなくなりました。変形体は動き続けますが、少しずつ体が細くなり、胞子をつくる準備が体の中で進みます。';
@@ -1251,7 +1273,7 @@
         if (showGauge) {
           document.getElementById('starveFill').style.width = (starveHours / STARVE_HOURS) * 100 + '%';
           document.getElementById('starveLabel').textContent = competent
-            ? `飢餓 ${STARVE_HOURS}時間:準備完了`
+            ? `飢餓 ${STARVE_HOURS}時間：準備完了`
             : `飢餓 ${Math.floor(starveHours)} / ${STARVE_HOURS}時間`;
         }
 
@@ -1259,11 +1281,11 @@
         const showFF = starving && !competent;
         ff.style.display = showFF ? 'inline-flex' : 'none';
         if (!showFF) ffOn = false;
-        ff.textContent = ffOn ? `早送り中 ×${FF_FACTOR}(タップで戻す)` : `飢餓を早送り ×${FF_FACTOR}`;
+        ff.textContent = ffOn ? `早送り中 ×${FF_FACTOR}（タップで戻す）` : `飢餓を早送り ×${FF_FACTOR}`;
 
         const rate = HOURS_PER_SEC * (ffOn ? FF_FACTOR : 1);
         const label = document.querySelector('.time-display .label');
-        const t = `観察開始から(早送り:1秒＝${rate}時間)`;
+        const t = `観察開始から（早送り：1秒＝${rate}時間）`;
         if (label.textContent !== t) label.textContent = t;
       }
 
@@ -1280,15 +1302,35 @@
         return t * t * (3 - 2 * t);
       }
 
+      // 大きな画像を一度に小さくすると、ギザギザ(ガビガビ)になる。
+      // そこで、半分ずつ何回かに分けて縮めて、表示される大きさに近づけておく
+      function makeCrispSprite(img) {
+        const d = Math.min(pixelDensity(), 3);
+        const maxH = Math.ceil(FRUIT_IMG_HEIGHT * 1.25 * d); // 表示される最大の高さ(画面のピクセル数)
+        let c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        c.getContext('2d').drawImage(img, 0, 0);
+        const shrink = (src, h) => {
+          const out = document.createElement('canvas');
+          out.height = Math.max(1, Math.round(h));
+          out.width = Math.max(1, Math.round(src.width * (out.height / src.height)));
+          const ctx = out.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(src, 0, 0, out.width, out.height);
+          return out;
+        };
+        while (c.height / 2 >= maxH) c = shrink(c, c.height / 2);
+        if (c.height > maxH) c = shrink(c, maxH);
+        return c;
+      }
+
       // イラストの読み込み。p5のloadImageはfile://で開くと読み込めないことがあるため、通常のImageで読む
       function loadFruitImage(src, i) {
         const el = new Image();
         el.onload = () => {
-          const g = createGraphics(el.naturalWidth, el.naturalHeight);
-          g.pixelDensity(1);
-          g.clear();
-          g.drawingContext.drawImage(el, 0, 0);
-          fruitImages[i] = g;
+          fruitImages[i] = makeCrispSprite(el);
         };
         el.onerror = () => console.warn('画像を読み込めません: ' + src);
         el.src = src;
@@ -1324,8 +1366,9 @@
           // 個体ごとに開始をずらす
           const local = constrain((phase - body.delay) / (1 - FRUIT_MAX_DELAY), 0, 1);
           const eased = easeInOutCubic(local);
-          const x = body.x + cos(body.angle) * (20 * eased);
-          const y = body.y + sin(body.angle) * (20 * eased);
+          // 位置は動かさない。変化は、イージングをかけた大きさと不透明度だけにする
+          const x = body.x;
+          const y = body.y;
 
           // コードで描く子実体は、最初のイラストが入るにつれて消える
           const procAlpha = 1 - smoothstep(FRUIT_STAGES[0].from, FRUIT_STAGES[0].to, local);
@@ -1355,15 +1398,20 @@
             const h = FRUIT_IMG_HEIGHT * body.size * (0.55 + 0.45 * eased);
             const w = h * (img.width / img.height);
 
+            // p5のimage()とtint()は画質が落ちやすいので、キャンバスに直接描く
+            const src = img.elt || img;
             push();
             translate(x, y);
             rotate(body.tilt);
             if (body.flip) scale(-1, 1);
-            tint(255, alpha * 255);
-            image(img, -w / 2, -h, w, h);
+            drawingContext.save();
+            drawingContext.globalAlpha = alpha;
+            drawingContext.imageSmoothingEnabled = true;
+            drawingContext.imageSmoothingQuality = 'high';
+            drawingContext.drawImage(src, -w / 2, -h, w, h);
+            drawingContext.restore();
             pop();
           }
-          noTint();
         }
       }
 
