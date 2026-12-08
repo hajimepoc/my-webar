@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>変形菌の森</title>
+    <!-- 文字は、誰にも読みやすいUD(ユニバーサルデザイン)書体 BIZ UDPゴシック。
+         読み込めない環境(オフラインなど)では、下のfont-familyの順に、端末の書体を使う -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.9.4/lib/p5.min.js"></script>
+    <style>
+      :root {
+        --bg: #263c30;
+        --bg-deep: #1d2b26;
+        --slime: #e5d85b;
+        --slime-soft: rgba(229, 216, 91, 0.34);
+        --food: #f0ebdd;
+        --text: #f0ebdd;
+        --accent: #a6b58a;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+          "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", "Noto Sans CJK JP", Meiryo, sans-serif;
+        -webkit-text-size-adjust: 100%; /* iPadを回転させても、文字の大きさが勝手に変わらないようにする */
+        text-size-adjust: 100%;
+        overscroll-behavior: none;
+      }
+
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .app {
+        position: relative;
+        width: min(100vw, 1000px);
+        height: 100vh;
+        max-height: 100vh;
+        background: linear-gradient(180deg, rgba(38, 60, 48, 0.96), rgba(20, 32, 28, 0.96));
+        overflow: hidden;
+        border: 1px solid rgba(166, 181, 138, 0.18);
+      }
+
+      .hud {
+        position: absolute;
+        top: max(18px, env(safe-area-inset-top));
+        left: 16px;
+        right: 16px;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        pointer-events: none;
+      }
+
+      .title-wrap {
+        pointer-events: none;
+      }
+
+      .eyebrow {
+        margin: 0;
+        font-size: 0.7rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--accent);
+        opacity: 0.84;
+      }
+
+      h1 {
+        margin: 4px 0 0;
+        font-size: clamp(1.2rem, 2vw, 1.8rem);
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+
+      .time-display {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-width: 150px;
+        padding: 10px 14px;
+        border: 1px solid rgba(240, 235, 221, 0.2);
+        border-radius: 14px;
+        background: rgba(17, 28, 24, 0.28);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15);
+        backdrop-filter: blur(4px);
+        pointer-events: none;
+      }
+
+      .label {
+        display: block;
+        font-size: 0.65rem;
+        letter-spacing: 0.08em;
+        opacity: 0.8;
+      }
+
+      #elapsedTime {
+        display: block;
+        margin-top: 4px;
+        font-size: clamp(0.9rem, 2vw, 1.6rem);
+        font-weight: 700;
+        line-height: 1.2;
+        text-align: center;
+      }
+
+      .logo-box {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 120px;
+        max-width: min(30vw, 220px);
+        height: 54px;
+        pointer-events: none;
+      }
+
+      .logo-box img {
+        display: block;
+        max-width: 100%;
+        max-height: 100%;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+        filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
+      }
+
+      .logo-fallback {
+        display: none;
+        font-size: 1rem;
+        letter-spacing: 0.12em;
+        color: var(--text);
+      }
+
+      .action-row {
+        position: absolute;
+        right: 16px;
+        top: max(90px, calc(env(safe-area-inset-top) + 82px));
+        z-index: 10;
+        display: flex;
+        gap: 10px;
+        pointer-events: auto;
+      }
+
+      .button-primary,
+      .button-secondary {
+        appearance: none;
+        border: 1px solid rgba(240, 235, 221, 0.38);
+        border-radius: 999px;
+        background: rgba(166, 181, 138, 0.18);
+        color: var(--text);
+        font-size: 0.85rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        padding: 10px 16px;
+        cursor: pointer;
+        transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+      }
+
+      .button-primary:hover,
+      .button-primary:active,
+      .button-secondary:hover,
+      .button-secondary:active {
+        transform: translateY(-1px);
+        background: rgba(166, 181, 138, 0.26);
+        border-color: rgba(240, 235, 221, 0.7);
+      }
+
+      .button-secondary {
+        background: rgba(240, 235, 221, 0.09);
+      }
+
+      .gauge {
+        height: 6px;
+        margin-top: 4px;
+        border-radius: 3px;
+        background: rgba(240, 235, 221, 0.2);
+        overflow: hidden;
+      }
+
+      #starveFill {
+        height: 100%;
+        width: 0;
+        background: var(--accent);
+      }
+
+      .button-primary:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      #resetBtn {
+        pointer-events: auto;
+        appearance: none;
+        border: 1px solid rgba(240, 235, 221, 0.38);
+        border-radius: 999px;
+        background: rgba(166, 181, 138, 0.18);
+        color: var(--text);
+        font-size: 0.9rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        padding: 10px 18px;
+        cursor: pointer;
+        transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+      }
+
+      #resetBtn:hover,
+      #resetBtn:active {
+        transform: translateY(-1px);
+        background: rgba(166, 181, 138, 0.26);
+        border-color: rgba(240, 235, 221, 0.7);
+      }
+
+      #game-area {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        background: var(--bg);
+        cursor: crosshair;
+      }
+
+      canvas {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+        background: radial-gradient(circle at 50% 32%, rgba(50, 72, 62, 0.9), #263c30 44%, #1b2d28 100%);
+      }
+
+      .help-panel {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        bottom: max(18px, env(safe-area-inset-bottom));
+        z-index: 10;
+        padding: 12px 16px;
+        border-radius: 16px;
+        background: rgba(16, 25, 23, 0.42);
+        border: 1px solid rgba(240, 235, 221, 0.18);
+        color: var(--text);
+        font-size: clamp(0.8rem, 1.7vw, 0.95rem);
+        line-height: 1.5;
+        backdrop-filter: blur(3px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.12);
+      }
+
+      @media (max-width: 600px) {
+        .hud {
+          left: 12px;
+          right: 12px;
+          gap: 8px;
+          align-items: flex-start;
+        }
+
+        .time-display {
+          min-width: 110px;
+          padding: 8px 10px;
+        }
+
+        .logo-box {
+          height: 42px;
+          min-width: 80px;
+        }
+
+        .action-row {
+          right: 12px;
+          top: max(88px, calc(env(safe-area-inset-top) + 82px));
+          gap: 8px;
+        }
+
+        .button-primary,
+        .button-secondary,
+        #resetBtn {
+          font-size: 0.78rem;
+          padding: 9px 12px;
+        }
+
+        .help-panel {
+          left: 12px;
+          right: 12px;
+          padding: 10px 12px;
+          font-size: 0.78rem;
+        }
+      }
+    </style>
+    <style>
+      /* ===== デザイン調整: 文字・ボタンの大きさ、主ボタンの強調など ===== */
+      /* iPadのSafariで下が切れないよう、画面の高さは dvh を使う */
+      .app { height: 100vh; height: 100dvh; max-height: 100dvh; }
+
+      /* 時計とゲージ: 文字を大きく、ゲージを太く */
+      .label { font-size: 0.85rem; letter-spacing: 0.06em; opacity: 0.9; }
+      .time-display { min-width: 240px; padding: 12px 18px; text-align: center; }
+      #elapsedTime { font-size: clamp(1.3rem, 3vw, 2rem); }
+      .gauge { height: 10px; margin-top: 6px; border-radius: 5px; }
+      #starveFill { background: var(--slime); }
+
+      /* 画面の下: ボタンと説明文を縦に並べる */
+      .bottom-stack {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        bottom: max(18px, env(safe-area-inset-bottom));
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        pointer-events: none;
+      }
+      .action-row { position: static; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; pointer-events: auto; }
+
+      /* ボタンは指で押しやすい大きさに(高さ48px以上) */
+      .button-primary, .button-secondary, #resetBtn { font-size: 1.05rem; padding: 14px 24px; min-height: 48px; }
+
+      /* 主ボタン「光の刺激を与える」: 押せるようになったら黄色く光って知らせる */
+      #fructifyBtn { font-size: 1.2rem; padding: 16px 36px; min-height: 56px; }
+      #fructifyBtn:not(:disabled) {
+        background: var(--slime);
+        color: #1d2b26;
+        border-color: rgba(255, 255, 255, 0.7);
+        animation: readyGlow 1.8s ease-in-out infinite;
+      }
+      @keyframes readyGlow {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(229, 216, 91, 0.6); }
+        50% { box-shadow: 0 0 0 16px rgba(229, 216, 91, 0); }
+      }
+      @media (prefers-reduced-motion: reduce) { #fructifyBtn:not(:disabled) { animation: none; } }
+
+      /* 説明パネル: 文字を大きく、背景を濃くして読みやすく */
+      .help-panel {
+        position: static;
+        width: 100%;
+        max-width: 820px;
+        background: rgba(16, 25, 23, 0.78);
+        font-size: clamp(1rem, 2.2vw, 1.2rem);
+        pointer-events: none;
+      }
+      #statusMessage { font-weight: 700; margin-bottom: 4px; }
+      /* リセットと「もう一度観察する」を縦に並べる */
+      .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; align-self: flex-start; }
+      .hud-right button { pointer-events: auto; }
+
+      /* 子実体の形成ゲージ。白い縦線は「見た目が変わりはじめる」時点 */
+      .gauge.morph { position: relative; }
+      #morphFill { height: 100%; width: 0; background: var(--slime); }
+      #morphTick { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.85); }
+
+      /* ===== 文字の調整 ===== */
+      /* ボタンは、そのままだと端末の標準の書体になるので、ページと同じ書体にそろえる */
+      button, dialog { font-family: inherit; }
+
+      /* 数字は等幅にして、時間が増えるたびに枠の幅がずれないようにする */
+      #elapsedTime, #morphLabel, #starveLabel, #morphStage { font-variant-numeric: tabular-nums; }
+
+      /* 小さい文字を、少し大きくする */
+      .label { font-size: 0.9rem; }
+
+      /* 日本語の改行を、不自然な位置で切れにくくする(対応していないブラウザでは、無視される) */
+      .help-panel, #explainDialog {
+        line-break: strict;
+        word-break: auto-phrase;
+        text-wrap: pretty;
+      }
+
+      /* 解説ダイアログ */
+      /* 解説.png を画面に収めて表示し、その下に閉じるボタンを置く */
+      #explainDialog {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        max-width: none;
+        max-height: none;
+        overflow: visible;
+      }
+      #explainDialog[open] {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+      }
+      #explainDialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+      #explainImg {
+        display: block;
+        max-width: calc(100vw - 32px);
+        max-height: calc(100dvh - 120px);
+        width: auto;
+        height: auto;
+        border-radius: 12px;
+      }
+      /* 時間経過の枠は、シャーレの中心(画面の左右中央)に合わせる */
+      .time-display {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      /* 画面が狭いときは、ロゴやボタンと重ならないよう通常の並びに戻す */
+      @media (max-width: 720px) {
+        .time-display { position: static; transform: none; }
+      }
+      /* エンディング画面(全画面。画像は縦横比を保って画面に収める) */
+      #endingScreen {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        align-items: center;
+        justify-content: center;
+        background: #0f1a15;
+        opacity: 0;
+        transition: opacity 0.5s ease; /* 0.5秒かけてフェードイン */
+      }
+      #endingScreen.show { opacity: 1; }
+      #endingScreen img {
+        max-width: 100vw;
+        max-height: 100dvh;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="hud">
+        <div class="title-wrap logo-box">
+          <img
+            src="img/ロゴ.png"
+            alt="変形菌の森"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';"
+          />
+          <span class="logo-fallback">変形菌の森</span>
+        </div>
+
+        <div class="time-display">
+          <span class="label">観察開始から</span>
+          <span id="elapsedTime">0時間経過</span>
+          <div id="morphGauge" style="display: none; width: 100%; margin-top: 8px">
+            <span class="label" id="morphLabel"></span>
+            <div class="gauge morph"><div id="morphFill"></div><div id="morphTick"></div></div>
+            <span class="label" id="morphStage"></span>
+          </div>
+          <div id="starveGauge" style="display: none; width: 100%; margin-top: 8px">
+            <span class="label" id="starveLabel"></span>
+            <div class="gauge"><div id="starveFill"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <button id="resetBtn" type="button">タイトルへ</button>
+          <button id="observeBtn" class="button-secondary" type="button">もう一度見てみる</button>
+        </div>
+      </div>
+
+      <div id="game-area" aria-label="変形菌のゲームエリア"></div>
+
+      <!-- 画面の下: 操作ボタンと説明文をまとめて配置 -->
+      <div class="bottom-stack">
+      <div class="action-row">
+        <button id="ffBtn" class="button-secondary" type="button" style="display: none">おなかがすくまで早送り</button>
+        <button id="fructifyBtn" class="button-primary" type="button" disabled>光をあててみる</button>
+        <button id="explainBtn" class="button-primary" type="button" style="display: none;">解説を見る</button>
+      </div>
+
+      <div class="help-panel">
+        <div id="statusMessage">そっと見守ろう。</div>
+        <span id="feedHint">画面をタップして、オートミールを置いてみよう。<br /></span>
+        変形菌はカビやキノコではなく、アメーバの仲間です。時間の流れは早送りです。
+      </div>
+      </div>
+
+    </div>
+
+    <!-- 「タイトルへ」を押したあとに5秒間出すエンディング画像 -->
+    <div id="endingScreen" aria-label="エンディング">
+      <img src="img/ending.png" alt="" onerror="location.href='index.html'">
+    </div>
+
+    <!-- 子実体ができたあとに開く解説 -->
+    <dialog id="explainDialog" aria-label="解説">
+      <img id="explainImg" src="img/解説5.png" alt="変形菌の解説">
+      <button id="explainClose" class="button-primary" type="button">閉じる</button>
+    </dialog>
+
+    <script>
+      // ============================================================
+      // 色の設定(すべてRGB値)
+      //   [R, G, B] は 0〜255。末尾に4つ目がある場合は透明度(0=透明〜255=不透明)
+      //   ここの数字を変えるだけで、画面の色を調整できる
+      // ============================================================
+      const COLORS = {
+        // ----- 画面とシャーレ -----
+        // 画面全体の背景色(シャーレの外側)
+        background: [38, 60, 48],
+        // シャーレの外側にある、暗い影の円
+        dishOuterShadow: [20, 32, 28, 80],
+        // シャーレのガラスの縁の光
+        dishRim: [255, 255, 255, 60],
+        // 培地(寒天)の外側の層。透明度があるので、背景色と混ざって見える
+        agarOuter: [239, 233, 217, 60],
+        // 培地(寒天)の内側の層。外側より少し濃い。ここを変えるとシャーレの色が大きく変わる
+        agarInner: [229, 222, 201, 70],
+        // ガラスの反射のハイライト(白い弧)
+        dishHighlight: [255, 255, 255, 80],
+
+        // ----- 変形体 -----
+        // 変形体の管(メインの色)。いまは白。培地が明るいとコントラストが足りないので、培地を暗めか透明に保つ
+        slimeStrand: [245, 245, 240],
+        // 管の中心にある、明るい線
+        slimeCore: [255, 255, 255],
+        // 成長している先端の点
+        slimeTip: [255, 255, 255],
+        // 変形体全体の濃さ(倍率)。1.0で標準、大きいほどはっきり見える(最大で不透明)
+        slimeOpacity: 1.3,
+
+        // ----- エサ（オートミール） -----
+        // フレークの色
+        food: [245, 238, 221],
+        // フレークの下の影
+        foodShadow: [210, 194, 143],
+
+        // ----- 子実体 -----
+        // コードで描く子実体(イラストに入れ替わる前)の柄の色
+        fruitStemEarly: [235, 235, 225],
+        // コードで描く子実体の頭の色
+        fruitCapEarly: [245, 245, 240],
+        // 仮イラストの柄の色(自分のイラストを入れると使われない)
+        fruitStem: [105, 78, 50],
+        // 仮イラストの頭の色(左から、芽・柄が伸びた状態・完成形)
+        fruitCap: [[236, 200, 56], [210, 150, 50], [120, 84, 50]],
+        // 仮イラストの頭のハイライト
+        fruitHighlight: [255, 246, 210, 110],
+
+        // ----- 演出 -----
+        // 光の刺激を与えたときの閃光の色
+        lightFlash: [255, 245, 200],
+        // 子実体を形成している最中に、シャーレのまわりで脈打つ光の輪
+        morphRing: [255, 245, 200]
+      };
+
+      // シャーレの大きさと位置(画面の短辺に対する割合)
+      const DISH_SCALE = 0.58;    // シャーレの直径。大きくすると画面いっぱいになる
+      const DISH_CENTER_Y = 0.47; // シャーレの中心の高さ(0.5が真ん中。小さいほど上に寄る)
+
+      let slimeNodes = [];
+      let slimeEdges = [];
+      let slimeTips = [];
+      let foods = [];
+      let particles = [];
+      let canvasParent = null;
+      let dishCenter = { x: 0, y: 0 };
+      let observationStartedAt = 0;
+      let dishRadius = 0;
+      let state = 'observe';
+      let fructificationPhase = 0;
+      let fructificationStart = 0;
+      let fructificationBodies = [];
+      let resetButton = null;
+
+      // ===== 子実体イラスト差し替えの設定 =====
+      // 描いたイラストは img/ に透過PNGで置く。画像の下端中央が柄の根元になる向きで描く
+      // ファイルが無い間は、仮の図形が表示される
+      // この図鑑ページの種の番号(5=エツキクダホコリ)。画像は img/fruit{番号}_{段階}.png を読み込む
+      const SPECIES_ID = 5;
+      const FRUIT_STAGES = [
+        { src: `img/fruit${SPECIES_ID}_1.png`, from: 0.30, to: 0.55 }, // 芽
+        { src: `img/fruit${SPECIES_ID}_2.png`, from: 0.50, to: 0.78 }, // 柄が伸びた状態
+        { src: `img/fruit${SPECIES_ID}_3.png`, from: 0.72, to: 1.00 }  // 完成形
+      ];
+      const FRUIT_IMG_HEIGHT = 80;  // イラストの基準の高さ(px)
+      const FRUIT_MAX_DELAY = 0.15; // 個体ごとの開始のずれ(最大)
+      let fruitImages = [];
+
+      // ===== 時間の設定(実験で報告されている変形菌 Physarum polycephalum の目安) =====
+      // 値は株や温度などの条件で変わる。展示では「早送り」であることを必ず表示する
+      const HOURS_PER_SEC = 1;   // 早送り: 実時間1秒 = 画面上の1時間
+      const STARVE_HOURS = 72;   // 数日の飢餓で、胞子をつくる準備ができる(目安: 約3日)
+      const MORPH_START_H = 10;  // 光の刺激から約10時間は、見た目が変わらない
+      const MORPH_END_H = 18;    // 形の変化は、刺激から約18時間で完了する
+      const FF_FACTOR = 8;       // 飢餓の早送りの倍率(時間表示の進みだけが速くなる)
+      const REACT_RANGE_RATIO = 0.6; // エサに気づける距離(シャーレの半径に対する割合)。これより遠いエサには反応しない
+      const FOOD_EAT_SEC = 25;   // 先端が触れている間に、エサがなくなるまでの秒数
+      let everFed = false;
+      let starveHours = 0;  // 飢餓が続いた時間(画面上)
+      let simHours = 0;     // 観察開始からの経過時間(画面上)
+      let ffOn = false;     // 飢餓の早送り中か
+      let lightFlashAt = -99999;
+
+      function setup() {
+        canvasParent = document.getElementById('game-area');
+        const w = canvasParent.clientWidth;
+        const h = canvasParent.clientHeight;
+        const canvas = createCanvas(w, h);
+        canvas.parent('game-area');
+        // 表示領域の大きさが変わったら、すぐキャンバスも合わせる
+        if (typeof ResizeObserver !== 'undefined') {
+          new ResizeObserver(() => syncCanvasSize()).observe(canvasParent);
+        }
+        pixelDensity(Math.min(window.devicePixelRatio || 1, 2)); // 高解像度の画面でも、絵がぼやけないようにする
+        noFill();
+        strokeCap(ROUND);
+        strokeJoin(ROUND);
+
+        FRUIT_STAGES.forEach((stage, i) => {
+          fruitImages[i] = makePlaceholderFruit(i);
+          loadFruitImage(stage.src, i);
+        });
+
+        resetButton = document.getElementById('resetBtn');
+        document.querySelector('.time-display .label').textContent = `観察開始から(早送り:1秒＝${HOURS_PER_SEC}時間)`;
+        // 「タイトルへ」を押すと、トップページ(index.html)に戻る
+        // 押したら ending.png を4秒間表示してから戻る
+        const ENDING_SEC = 4;
+        let ending = false;
+        document.getElementById('resetBtn').addEventListener('click', () => {
+          if (ending) return;
+          ending = true;
+          const screen = document.getElementById('endingScreen');
+          screen.style.display = 'flex';
+          screen.getBoundingClientRect(); // 表示を確定させてから、フェードインを始める
+          screen.classList.add('show');
+          setTimeout(() => { location.href = 'index.html'; }, ENDING_SEC * 1000);
+        });
+        document.getElementById('fructifyBtn').addEventListener('click', startFructification);
+        document.getElementById('ffBtn').addEventListener('click', () => { ffOn = !ffOn; });
+        document.getElementById('observeBtn').addEventListener('click', resetToObserve);
+
+        // 子実体ができたあとの「解説を見る」
+        const explainDialog = document.getElementById('explainDialog');
+        document.getElementById('explainBtn').addEventListener('click', () => explainDialog.showModal());
+        document.getElementById('explainClose').addEventListener('click', () => explainDialog.close());
+        canvasParent.addEventListener('pointerdown', handlePointerDown);
+
+        dishCenter.x = width * 0.5;
+        dishCenter.y = height * DISH_CENTER_Y;
+        dishRadius = min(width, height) * DISH_SCALE * 0.5;
+
+        observationStartedAt = performance.now();
+        resetGame();
+      }
+
+      function resetGame() {
+        slimeNodes = [];
+        slimeEdges = [];
+        slimeTips = [];
+        foods = [];
+        particles = [];
+        state = 'observe';
+        fructificationPhase = 0;
+        fructificationStart = 0;
+        fructificationBodies = [];
+        everFed = false;
+        starveHours = 0;
+        simHours = 0;
+        ffOn = false;
+        lightFlashAt = -99999;
+        observationStartedAt = performance.now();
+        document.getElementById('statusMessage').textContent = 'そっと見守ろう。';
+        document.getElementById('fructifyBtn').style.display = 'inline-flex';
+        updateTimeDisplay();
+
+        const centerX = dishCenter.x;
+        const centerY = dishCenter.y;
+        const root = {
+          x: centerX,
+          y: centerY,
+          vx: 0,
+          vy: 0,
+          radius: 16,
+          life: 0,
+          parent: null,
+          depth: 0,
+          pulse: random(TWO_PI)
+        };
+
+        slimeNodes.push(root);
+
+        // 初期状態の変形菌は、シャーレの中央にじっと居るような静かな見た目にする
+        for (let i = 0; i < 6; i++) {
+          const angle = (TWO_PI / 6) * i + random(-0.5, 0.5);
+          const tip = createTipFromNode(root, angle, 18 + random(20), 0);
+          slimeTips.push(tip);
+        }
+      }
+
+      function createTipFromNode(parent, angle, length, delayOffset = 0) {
+        const x = parent.x + cos(angle) * length;
+        const y = parent.y + sin(angle) * length;
+
+        const node = {
+          x,
+          y,
+          vx: 0,
+          vy: 0,
+          radius: random(3, 7),
+          parent,
+          depth: 1,
+          pulse: random(TWO_PI)
+        };
+
+        slimeNodes.push(node);
+        slimeEdges.push({
+          a: parent,
+          b: node,
+          thickness: random(1.1, 2.8),
+          phase: random(TWO_PI),
+          active: 0.15
+        });
+
+        return {
+          x,
+          y,
+          vx: 0,
+          vy: 0,
+          parent: node,
+          age: 0,
+          branchPhase: random(TWO_PI),
+          drift: random(TWO_PI),
+          growth: random(0.8, 1.3),
+          lastNodeTime: 0,
+          delayOffset,
+          branchDelay: random(8000, 18000)
+        };
+      }
+
+      function handlePointerDown(event) {
+        if (state !== 'observe') {
+          return;
+        }
+
+        if (event.target.closest('button')) {
+          return;
+        }
+
+        const rect = canvasParent.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+
+        // シャーレの外には置けないようにする
+        const dx = x - dishCenter.x;
+        const dy = y - dishCenter.y;
+        if (Math.hypot(dx, dy) > dishRadius * 0.92) {
+          return;
+        }
+
+        addFoodAt(x, y);
+      }
+
+      function addFoodAt(x, y) {
+        everFed = true;
+        starveHours = 0; // エサを食べると、飢餓の経過はリセットされる
+        foods.push({
+          x,
+          y,
+          placedAt: millis(),
+          amount: 1,
+          seed: random(TWO_PI),
+          size: random(18, 28),
+          angle: random(TWO_PI),
+          wobble: random(0.6, 1.2),
+          flakes: []
+        });
+
+        // オートミールのフレークを複数枚重ねた見た目にし、平たく乾いた感じを出す
+        const flakeCount = 4 + floor(random(3));
+        for (let i = 0; i < flakeCount; i++) {
+          const r = random(9, 15);
+          foods[foods.length - 1].flakes.push({
+            x: random(-12, 12),
+            y: random(-12, 12),
+            rx: r * random(0.9, 1.4),
+            ry: r * random(0.7, 1.1),
+            rot: random(TWO_PI),
+            offset: random(0.2, 1.1),
+            missing: Math.random() < 0.35
+          });
+        }
+      }
+
+      function getClosestFood(tip) {
+        let best = null;
+        let bestDist = Infinity;
+
+        for (let i = 0; i < foods.length; i++) {
+          const food = foods[i];
+          const dx = food.x - tip.x;
+          const dy = food.y - tip.y;
+          const d = Math.hypot(dx, dy);
+          if (d < bestDist) {
+            bestDist = d;
+            best = food;
+          }
+        }
+
+        // エサから出る成分を感じ取れる範囲にあるエサにだけ反応する
+        return bestDist <= reactRange() ? best : null;
+      }
+
+      function keepPointInsideDish(x, y, radius) {
+        const dx = x - dishCenter.x;
+        const dy = y - dishCenter.y;
+        const distance = Math.hypot(dx, dy);
+        const limit = dishRadius * 0.9 - radius;
+
+        if (distance <= limit) {
+          return { x, y };
+        }
+
+        const angle = Math.atan2(dy, dx);
+        return {
+          x: dishCenter.x + Math.cos(angle) * limit,
+          y: dishCenter.y + Math.sin(angle) * limit
+        };
+      }
+
+      function constrainSlimeInsideDish() {
+        for (let i = 0; i < slimeNodes.length; i++) {
+          const node = slimeNodes[i];
+          const clamped = keepPointInsideDish(node.x, node.y, node.radius || 3);
+          node.x = clamped.x;
+          node.y = clamped.y;
+        }
+
+        for (let i = 0; i < slimeTips.length; i++) {
+          const tip = slimeTips[i];
+          const clamped = keepPointInsideDish(tip.x, tip.y, 3);
+          tip.x = clamped.x;
+          tip.y = clamped.y;
+        }
+      }
+
+      let freezeFrame = 0; // 光の刺激の瞬間のフレーム。以後、変形体の揺れを止めるのに使う
+
+      function startFructification() {
+        if (state !== 'observe' || !isCompetent()) return;
+        freezeFrame = frameCount;
+        lightFlashAt = millis(); // 短い光の刺激
+        state = 'fructifying';
+        fructificationStart = millis();
+        fructificationPhase = 0;
+        fructificationBodies = [];
+
+        // 子実体の形成位置は、変形菌の一部からいくつかを選んでゆっくり寄せる
+        const candidateCount = min(12, max(6, floor(slimeNodes.length / 12)));
+        for (let i = 0; i < candidateCount; i++) {
+          const tip = slimeNodes[floor((i * slimeNodes.length) / candidateCount)];
+          fructificationBodies.push({
+            x: tip.x,
+            y: tip.y,
+            stem: random(18, 44),
+            cap: random(9, 18),
+            angle: random(TWO_PI),
+            lift: random(0.7, 1.4),
+            phase: random(TWO_PI),
+            delay: random(0, FRUIT_MAX_DELAY),
+            size: random(0.8, 1.25),
+            tilt: random(-0.12, 0.12),
+            flip: Math.random() < 0.5
+          });
+        }
+
+        // 奥(上)から手前(下)の順に描いて、重なりを自然にする
+        fructificationBodies.sort((a, b) => a.y - b.y);
+
+        const message = document.getElementById('statusMessage');
+        message.textContent = '子実体形成を開始しました…';
+        document.getElementById('fructifyBtn').style.display = 'none';
+      }
+
+      function resetToObserve() {
+        resetGame();
+        document.getElementById('statusMessage').textContent = 'もう一度観察を始めます。';
+      }
+
+      function branchFromTip(tip, activation) {
+        if (slimeTips.length > 28) {
+          return;
+        }
+
+        const parent = tip.parent;
+        const dir = atan2(tip.vy || 0.1, tip.vx || 0.1) + random(-1.0, 1.0) * (0.3 + activation);
+        const spread = 14 + activation * 16;
+        const newTip = {
+          x: parent.x + cos(dir) * spread,
+          y: parent.y + sin(dir) * spread,
+          vx: 0,
+          vy: 0,
+          parent,
+          age: 0,
+          branchPhase: random(TWO_PI),
+          drift: random(TWO_PI),
+          growth: random(0.8, 1.3),
+          lastNodeTime: millis(),
+          delayOffset: random(1800, 4800),
+          branchDelay: random(12000, 26000)
+        };
+
+        slimeTips.push(newTip);
+      }
+
+      function updateSlime() {
+        const now = millis();
+        const dt = deltaTime * 0.001;
+
+        if (state === 'observe') {
+          foods = foods.filter((f) => f.amount > 0); // 食べ尽くしたエサは消える
+          if (everFed && foods.length === 0) {
+            starveHours = Math.min(STARVE_HOURS, starveHours + dt * HOURS_PER_SEC * (ffOn ? FF_FACTOR : 1));
+          }
+        }
+
+        if (state === 'fructifying') {
+          const hoursSincePulse = ((now - fructificationStart) / 1000) * HOURS_PER_SEC;
+          fructificationPhase = constrain((hoursSincePulse - MORPH_START_H) / (MORPH_END_H - MORPH_START_H), 0, 1);
+
+          // 光の刺激の直後は見た目が変わらない。形の変化が始まると、先端が最も近い子実体の位置へ集まる
+          for (let i = slimeTips.length - 1; i >= 0; i--) {
+            const tip = slimeTips[i];
+            let tx = tip.x, ty = tip.y, best = Infinity;
+            for (const b of fructificationBodies) {
+              const d = Math.hypot(b.x - tip.x, b.y - tip.y);
+              if (d < best) { best = d; tx = b.x; ty = b.y; }
+            }
+            const pull = 0; // 子実体の形成中は、先端を動かさない
+            tip.vx += (tx - tip.x) * pull - tip.vx * 0.05;
+            tip.vy += (ty - tip.y) * pull - tip.vy * 0.05;
+            tip.x += tip.vx * dt * 60;
+            tip.y += tip.vy * dt * 60;
+            const clamped = keepPointInsideDish(tip.x, tip.y, 3);
+            tip.x = clamped.x;
+            tip.y = clamped.y;
+          }
+
+          if (fructificationPhase >= 1) {
+            state = 'fruited';
+            const message = document.getElementById('statusMessage');
+            message.textContent = '正体は、エツキクダホコリでした。';
+            document.getElementById('fructifyBtn').style.display = 'none';
+          }
+          return;
+        }
+
+        // 通常時: 変形菌は非常にゆっくりと伸びる。直後の反応は遅い
+        for (let i = slimeTips.length - 1; i >= 0; i--) {
+          const tip = slimeTips[i];
+          const targetFood = getClosestFood(tip);
+          const foodAge = targetFood ? now - targetFood.placedAt : 0;
+          const reactionDelay = 2200;
+          const activation = targetFood
+            ? constrain((foodAge - reactionDelay) / 45000, 0, 1)
+            : 0;
+
+          if (targetFood && foodAge > reactionDelay) {
+            const dx = targetFood.x - tip.x;
+            const dy = targetFood.y - tip.y;
+            const desiredAngle = atan2(dy, dx) + sin(now * 0.00035 + tip.branchPhase) * 0.22;
+            const desiredVx = cos(desiredAngle) * (0.12 + activation * 0.18);
+            const desiredVy = sin(desiredAngle) * (0.12 + activation * 0.18);
+
+            tip.vx += (desiredVx - tip.vx) * (0.008 + activation * 0.06);
+            tip.vy += (desiredVy - tip.vy) * (0.008 + activation * 0.06);
+          } else {
+            tip.vx += cos(tip.drift + now * 0.00012) * 0.0025;
+            tip.vy += sin(tip.drift + now * 0.00015) * 0.0025;
+          }
+
+          tip.vx *= 0.985;
+          tip.vy *= 0.985;
+          tip.x += tip.vx * dt * 60;
+          tip.y += tip.vy * dt * 60;
+          const clamped = keepPointInsideDish(tip.x, tip.y, 3);
+          tip.x = clamped.x;
+          tip.y = clamped.y;
+          tip.age += dt * 1000;
+
+          const parent = tip.parent;
+          const distToParent = Math.hypot(tip.x - parent.x, tip.y - parent.y);
+          const branchThreshold = 18 + activation * 22;
+
+          if (
+            distToParent > branchThreshold &&
+            now - tip.lastNodeTime > 1500 + tip.delayOffset &&
+            (foodAge > 9000 || !targetFood)
+          ) {
+            const clampedTip = keepPointInsideDish(tip.x, tip.y, 3);
+            const newNode = {
+              x: clampedTip.x,
+              y: clampedTip.y,
+              vx: 0,
+              vy: 0,
+              radius: random(2.5, 6),
+              parent,
+              depth: parent.depth + 1,
+              pulse: random(TWO_PI)
+            };
+
+            const nodeClamp = keepPointInsideDish(newNode.x, newNode.y, newNode.radius);
+            newNode.x = nodeClamp.x;
+            newNode.y = nodeClamp.y;
+
+            slimeNodes.push(newNode);
+            slimeEdges.push({
+              a: parent,
+              b: newNode,
+              thickness: tip.segThickness !== undefined ? tip.segThickness : random(0.9, 2.6),
+              phase: random(TWO_PI),
+              active: activation
+            });
+
+            tip.parent = newNode;
+            tip.segThickness = random(0.9, 2.6);
+            tip.lastNodeTime = now;
+
+            if (Math.random() < 0.04 + activation * 0.12 && slimeTips.length < 30) {
+              branchFromTip(tip, activation);
+            }
+          }
+
+          // 先端が触れている間、エサを食べて減らす
+          for (const food of foods) {
+            const d = Math.hypot(food.x - tip.x, food.y - tip.y);
+            if (d < food.size * 0.85 + 18) {
+              food.amount = Math.max(0, food.amount - dt / FOOD_EAT_SEC);
+            }
+          }
+
+          if (!targetFood && tip.age > 180000) {
+            slimeTips.splice(i, 1);
+          }
+        }
+      }
+
+      function updateTimeDisplay() {
+        // 子実体ができたら、経過時間は止める
+        if (state !== 'fruited') {
+          simHours += (deltaTime / 1000) * HOURS_PER_SEC * (ffOn ? FF_FACTOR : 1);
+        }
+        document.getElementById('elapsedTime').textContent = `${Math.max(1, Math.floor(simHours))}時間経過`;
+      }
+
+      function drawBackground() {
+        background(...COLORS.background);
+
+        const cx = dishCenter.x;
+        const cy = dishCenter.y;
+        const dish = dishRadius * 2;
+
+        // シャーレの外側の暗い影(ゆっくり揺らして、森の暗がりの雰囲気を出す)
+        const glow = sin((state === 'observe' ? frameCount : freezeFrame) * 0.02) * 8; // 子実体の形成中は、揺らさない
+        fill(...COLORS.dishOuterShadow);
+        noStroke();
+        circle(cx, cy, dish * 1.3 + glow);
+
+        // ガラスの縁の反射
+        noFill();
+        stroke(...COLORS.dishRim);
+        strokeWeight(2);
+        circle(cx, cy, dish + 18);
+
+        // 培地(寒天)の外側の層と、内側の層
+        noStroke();
+        fill(...COLORS.agarOuter);
+        circle(cx, cy, dish);
+        fill(...COLORS.agarInner);
+        circle(cx, cy, dish * 0.97);
+
+        // ガラスの輪郭のハイライト
+        push();
+        translate(cx, cy);
+        rotate(-0.6);
+        stroke(...COLORS.dishHighlight);
+        strokeWeight(3);
+        noFill();
+        arc(0, 0, dish * 0.9, dish * 0.9, 0.3, 1.4);
+        pop();
+
+        // 子実体を形成している最中は、シャーレのまわりに光の輪をゆっくり脈打たせて、変化の最中だと分かるようにする
+        if (state === 'fructifying') {
+          noFill();
+          stroke(...COLORS.morphRing, 90 + 70 * sin(frameCount * 0.08));
+          strokeWeight(5);
+          circle(cx, cy, dish + 36);
+        }
+      }
+
+      function drawFood() {
+        if (state === 'fruited') {
+          return;
+        }
+
+        for (const food of foods) {
+          const scale = 0.35 + 0.65 * food.amount; // エサは生き物ではないので脈動させず、食べられると小さくなる
+
+          push();
+          translate(food.x, food.y);
+          rotate(food.angle);
+
+          // オートミールのフレークは不規則な楕円と欠けを反映した複数層の形状
+          for (let i = 0; i < food.flakes.length; i++) {
+            const flake = food.flakes[i];
+            const x = flake.x * scale;
+            const y = flake.y * scale;
+            const rx = flake.rx * scale;
+            const ry = flake.ry * scale;
+            const rot = flake.rot + food.angle * 0.5;
+
+            push();
+            translate(x, y);
+            rotate(rot);
+            noStroke();
+            fill(...COLORS.food, 220 * (0.3 + 0.7 * food.amount));
+            if (flake.missing) {
+              // 1枚だけ欠けたフレークで、乾いた感じを出す
+              beginShape();
+              for (let a = -PI * 0.8; a < PI * 0.8; a += 0.10) {
+                const r = (abs(cos(a * 2.4)) * 0.5 + 0.5) * rx;
+                const px = cos(a) * r;
+                const py = sin(a) * ry * (0.55 + (i % 2) * 0.18);
+                vertex(px, py);
+              }
+              endShape(CLOSE);
+            } else {
+              ellipse(0, 0, rx * 2, ry * 2);
+            }
+            pop();
+          }
+
+          // フレークの中心に薄い影を落として乾燥感を出す
+          noStroke();
+          fill(...COLORS.foodShadow, 30);
+          ellipse(0, 0, food.size * 1.8, food.size * 1.3);
+          pop();
+        }
+      }
+
+      function drawParticles() {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= 1;
+
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+
+          noStroke();
+          fill(240, 235, 221, p.life * 5);
+          circle(p.x, p.y, p.size);
+        }
+      }
+
+      // 2つの点を、なめらかな曲線で描く。
+      // 出発点では手前の線の向きを引き継ぐので、つなぎ目に角が出ない。
+      function strokeSmooth(a, b, ox, oy, strandAlpha, strandW, coreAlpha, coreW) {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy) || 1;
+        let tx = dx / d;
+        let ty = dy / d;
+        if (a.parent) {
+          const px = a.x - a.parent.x;
+          const py = a.y - a.parent.y;
+          const pd = Math.hypot(px, py) || 1;
+          tx = px / pd;
+          ty = py / pd;
+        }
+        const k = d * 0.35; // 曲がり具合(大きいほどゆるやかに曲がる)
+        const c1x = a.x + tx * k;
+        const c1y = a.y + ty * k;
+        const c2x = b.x - (dx / d) * k;
+        const c2y = b.y - (dy / d) * k;
+        noFill();
+        stroke(...COLORS.slimeStrand, strandAlpha);
+        strokeWeight(strandW);
+        bezier(a.x + ox * 0.2, a.y + oy * 0.15, c1x, c1y, c2x, c2y, b.x + ox * 0.25, b.y + oy * 0.2);
+        stroke(...COLORS.slimeCore, coreAlpha);
+        strokeWeight(coreW);
+        bezier(a.x + ox * 0.2 + 0.7, a.y + oy * 0.15 + 0.7, c1x + 0.7, c1y + 0.7, c2x + 0.7, c2y + 0.7, b.x + ox * 0.25 + 0.7, b.y + oy * 0.2 + 0.7);
+      }
+
+      function drawSlime() {
+        // 子実体の形成中は、揺れを止める(動きはイージングだけにする)
+        const tf = state === 'observe' ? frameCount : freezeFrame;
+        // 通常時の変形菌は、非常に細い管状のネットワークとして描く
+        // 変形体は全体が子実体に変わるため、形の変化が進むにつれて消えていく
+        const fade = state === 'fruited' ? 0 : state === 'fructifying' ? 1 - smoothstep(0.2, 0.9, fructificationPhase) : 1;
+        if (fade <= 0.01) {
+          return;
+        }
+        // 飢餓が進むと、変形体の体積が減って細くなる(最大で約35%)
+        const shrink = 1 - 0.35 * constrain(starveHours / STARVE_HOURS, 0, 1);
+
+        for (const edge of slimeEdges) {
+          const a = edge.a;
+          const b = edge.b;
+          const sway = sin(tf * 0.014 + edge.phase + a.pulse * 0.7) * 1.2;
+          const alpha = 140 + sin(tf * 0.03 + edge.phase) * 18;
+          strokeSmooth(
+            a, b, sway, sway,
+            constrain(alpha * 0.8 * COLORS.slimeOpacity * fade, 0, 255), edge.thickness * 0.9 * shrink,
+            constrain(alpha * 0.18 * COLORS.slimeOpacity * fade, 0, 255), edge.thickness * 0.42 * shrink
+          );
+        }
+
+        // 伸びている最中の部分(節から先端まで)を、毎フレーム描く。
+        // 先端と線が一緒に動くので、節ができるたびに線がカクッと伸びることがない
+        for (const tip of slimeTips) {
+          if (state !== 'observe' || !tip.parent) continue; // 子実体形成中は、先端の動きに線を引かない
+          if (tip.segThickness === undefined) tip.segThickness = random(0.9, 2.6);
+          strokeSmooth(
+            tip.parent, tip, 0, 0,
+            constrain(140 * 0.8 * COLORS.slimeOpacity * fade, 0, 255), tip.segThickness * 0.9 * shrink,
+            constrain(140 * 0.18 * COLORS.slimeOpacity * fade, 0, 255), tip.segThickness * 0.42 * shrink
+          );
+        }
+
+        for (const tip of slimeTips) {
+          const pulse = 1 + sin(tf * 0.09 + tip.branchPhase) * 0.22;
+          noStroke();
+          fill(...COLORS.slimeTip, constrain(150 * COLORS.slimeOpacity * fade, 0, 255));
+          circle(tip.x, tip.y, 3.4 * pulse);
+        }
+      }
+
+      function reactRange() {
+        return dishRadius * REACT_RANGE_RATIO;
+      }
+
+      // 置かれたエサが全部、どの先端からも遠すぎて気づけない状態か
+      function isFoodOutOfReach() {
+        return foods.length > 0 && foods.every((f) =>
+          slimeTips.every((t) => Math.hypot(f.x - t.x, f.y - t.y) > reactRange())
+        );
+      }
+
+      // エサを置いたあとの実況
+      function foodNarration() {
+        const now = millis();
+        if (foods.some((f) => f.amount < 1)) return 'もぐもぐ食べているところ。';
+        if (foods.every((f) => now - f.placedAt < 2200)) return 'エサのにおいに気づいたみたい。';
+        return 'エサに向かって進んでいるよ。';
+      }
+
+      function starvedHours() {
+        return starveHours;
+      }
+
+      function isCompetent() {
+        return state === 'observe' && starveHours >= STARVE_HOURS;
+      }
+
+      // 各段階で、実際の変形菌の性質に沿った説明を表示する
+      function updateStatus() {
+        const btn = document.getElementById('fructifyBtn');
+        const ff = document.getElementById('ffBtn');
+        // 子実体の形成ゲージ(形成中と完成後に表示)
+        const morph = document.getElementById('morphGauge');
+        morph.style.display = state === 'observe' ? 'none' : 'block';
+        if (state !== 'observe') {
+          const hh = state === 'fruited' ? MORPH_END_H : Math.min(MORPH_END_H, ((millis() - fructificationStart) / 1000) * HOURS_PER_SEC);
+          document.getElementById('morphFill').style.width = (hh / MORPH_END_H) * 100 + '%';
+          document.getElementById('morphTick').style.left = (MORPH_START_H / MORPH_END_H) * 100 + '%';
+          document.getElementById('morphLabel').textContent = state === 'fruited'
+            ? `子実体が完成（${MORPH_END_H}時間分）`
+            : `子実体を形成中 ${Math.floor(hh)} / ${MORPH_END_H}時間`;
+          document.getElementById('morphStage').textContent = state === 'fruited'
+            ? '完成'
+            : hh < MORPH_START_H ? '準備中：見た目は変わりません' : '形が変わっています';
+        }
+
+        // エサを置けるのは観察中だけ。光の刺激のあとは案内を消す
+        document.getElementById('feedHint').style.display = state === 'observe' ? '' : 'none';
+        // 子実体ができたら、解説ボタンを表示する
+        document.getElementById('explainBtn').style.display = state === 'fruited' ? 'inline-flex' : 'none';
+        const starving = state === 'observe' && everFed && foods.length === 0;
+        const competent = isCompetent();
+        let msg;
+        if (state === 'observe') {
+          if (!everFed) msg = '変形体は、1つの細胞が大きく広がった姿です。エサ（オートミール）を置くと、その方向へ進みます。';
+          else if (isFoodOutOfReach()) msg = 'エサが遠くて、変形体が気づけません。変形体はエサから出る成分を感じ取って進むので、近くに置いてみよう。';
+          else if (foods.length > 0) msg = foodNarration();
+          else if (!competent) msg = 'エサがなくなりました。変形体は動き続けますが、少しずつ体が細くなり、胞子をつくる準備が体の中で進みます。';
+          else msg = '胞子をつくる準備ができました。短い光の刺激が引き金になります。';
+          btn.disabled = !competent;
+        } else if (state === 'fructifying') {
+          const h = ((millis() - fructificationStart) / 1000) * HOURS_PER_SEC;
+          msg = h < MORPH_START_H
+            ? '光を受けました。見た目はまだ変わりませんが、体の中では胞子形成の準備が進んでいます。'
+            : '変形体が集まり、子実体に変わっています。';
+        } else {
+          msg = `正体は、エツキクダホコリでした。中に胞子が入っています。実際には、光の刺激から約${MORPH_END_H}時間かかります。「解説を見る」で、いま見たことを確認できます。`;
+        }
+        const el = document.getElementById('statusMessage');
+        if (el.textContent !== msg) el.textContent = msg;
+
+        // 飢餓のゲージ(体の中の準備は見た目では分からないので、ゲージで示す)
+        const showGauge = starving || competent;
+        const gauge = document.getElementById('starveGauge');
+        gauge.style.display = showGauge ? 'block' : 'none';
+        if (showGauge) {
+          document.getElementById('starveFill').style.width = (starveHours / STARVE_HOURS) * 100 + '%';
+          document.getElementById('starveLabel').textContent = competent
+            ? `おなかがすくまで ${STARVE_HOURS}時間：準備完了`
+            : `おなかがすくまで ${Math.floor(starveHours)} / ${STARVE_HOURS}時間`;
+        }
+
+        // 飢餓の早送りボタン(飢餓の待ち時間の間だけ表示)
+        const showFF = starving && !competent;
+        ff.style.display = showFF ? 'inline-flex' : 'none';
+        if (!showFF) ffOn = false;
+        ff.textContent = ffOn ? `早送り中 ×${FF_FACTOR}（タップで戻す）` : `おなかがすくまで早送り ×${FF_FACTOR}`;
+
+        const rate = HOURS_PER_SEC * (ffOn ? FF_FACTOR : 1);
+        const label = document.querySelector('.time-display .label');
+        const t = `観察開始から（早送り：1秒＝${rate}時間）`;
+        if (label.textContent !== t) label.textContent = t;
+      }
+
+      function drawFlash() {
+        const a = Math.max(0, 1 - (millis() - lightFlashAt) / 800);
+        if (a <= 0) return;
+        noStroke();
+        fill(...COLORS.lightFlash, a * 120);
+        rect(0, 0, width, height);
+      }
+
+      function smoothstep(a, b, x) {
+        const t = constrain((x - a) / (b - a), 0, 1);
+        return t * t * (3 - 2 * t);
+      }
+
+      // 大きな画像を一度に小さくすると、ギザギザ(ガビガビ)になる。
+      // そこで、半分ずつ何回かに分けて縮めて、表示される大きさに近づけておく
+      function makeCrispSprite(img) {
+        const d = Math.min(pixelDensity(), 3);
+        const maxH = Math.ceil(FRUIT_IMG_HEIGHT * 1.25 * d); // 表示される最大の高さ(画面のピクセル数)
+        let c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        c.getContext('2d').drawImage(img, 0, 0);
+        const shrink = (src, h) => {
+          const out = document.createElement('canvas');
+          out.height = Math.max(1, Math.round(h));
+          out.width = Math.max(1, Math.round(src.width * (out.height / src.height)));
+          const ctx = out.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(src, 0, 0, out.width, out.height);
+          return out;
+        };
+        while (c.height / 2 >= maxH) c = shrink(c, c.height / 2);
+        if (c.height > maxH) c = shrink(c, maxH);
+        return c;
+      }
+
+      // イラストの読み込み。p5のloadImageはfile://で開くと読み込めないことがあるため、通常のImageで読む
+      function loadFruitImage(src, i) {
+        const el = new Image();
+        el.onload = () => {
+          fruitImages[i] = makeCrispSprite(el);
+        };
+        el.onerror = () => console.warn('画像を読み込めません: ' + src);
+        el.src = src;
+      }
+
+      // 仮のイラスト(PNGが読み込めるまで使う)
+      function makePlaceholderFruit(stage) {
+        const g = createGraphics(120, 160);
+        g.pixelDensity(1);
+        g.clear();
+        const stem = [18, 60, 110][stage];
+        const cap = [7, 13, 19][stage];
+        const topY = 158 - stem;
+        g.stroke(...COLORS.fruitStem);
+        g.strokeWeight(3);
+        g.line(60, 158, 60, topY);
+        g.noStroke();
+        g.fill(...COLORS.fruitCap[stage]);
+        g.ellipse(60, topY - cap * 0.6, cap * 2, cap * 2.3);
+        g.fill(...COLORS.fruitHighlight);
+        g.ellipse(60 - cap * 0.3, topY - cap * 0.9, cap * 0.6, cap * 0.7);
+        return g;
+      }
+
+      function drawFructification() {
+        if (state !== 'fructifying' && state !== 'fruited') {
+          return;
+        }
+
+        const phase = state === 'fructifying' ? fructificationPhase : 1;
+
+        for (const body of fructificationBodies) {
+          // 個体ごとに開始をずらす
+          const local = constrain((phase - body.delay) / (1 - FRUIT_MAX_DELAY), 0, 1);
+          const eased = easeInOutCubic(local);
+          // 位置は動かさない。変化は、イージングをかけた大きさと不透明度だけにする
+          const x = body.x;
+          const y = body.y;
+
+          // コードで描く子実体は、最初のイラストが入るにつれて消える
+          const procAlpha = 1 - smoothstep(FRUIT_STAGES[0].from, FRUIT_STAGES[0].to, local);
+          if (procAlpha > 0.01) {
+            const stemLength = body.stem * eased;
+            const stemX = x + cos(body.angle) * stemLength;
+            const stemY = y + sin(body.angle) * stemLength;
+
+            stroke(...COLORS.fruitStemEarly, 210 * procAlpha);
+            strokeWeight(1.7);
+            noFill();
+            line(x, y, stemX, stemY);
+
+            const capRadius = body.cap * (0.4 + eased * 0.9);
+            fill(...COLORS.fruitCapEarly, 170 * procAlpha);
+            noStroke();
+            circle(stemX, stemY, capRadius * 2);
+          }
+
+          // イラストは、不透明度と拡大で段階的に入れ替わる
+          const a = FRUIT_STAGES.map((s) => smoothstep(s.from, s.to, local));
+          for (let i = 0; i < FRUIT_STAGES.length; i++) {
+            const alpha = a[i] * (i < FRUIT_STAGES.length - 1 ? 1 - a[i + 1] : 1);
+            if (alpha < 0.01) continue;
+
+            const img = fruitImages[i];
+            const h = FRUIT_IMG_HEIGHT * body.size * (0.55 + 0.45 * eased);
+            const w = h * (img.width / img.height);
+
+            // p5のimage()とtint()は画質が落ちやすいので、キャンバスに直接描く
+            const src = img.elt || img;
+            push();
+            translate(x, y);
+            rotate(body.tilt);
+            if (body.flip) scale(-1, 1);
+            drawingContext.save();
+            drawingContext.globalAlpha = alpha;
+            drawingContext.imageSmoothingEnabled = true;
+            drawingContext.imageSmoothingQuality = 'high';
+            drawingContext.drawImage(src, -w / 2, -h, w, h);
+            drawingContext.restore();
+            pop();
+          }
+        }
+      }
+
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function draw() {
+        syncCanvasSize(); // 念のため毎フレーム確認する(ずれは安いチェックで防げる)
+        drawBackground();
+        updateSlime();
+        constrainSlimeInsideDish();
+        updateTimeDisplay();
+        drawSlime();
+        drawFructification();
+        drawFood();
+        drawParticles();
+        drawFlash();
+        updateStatus();
+      }
+
+      function windowResized() {
+        syncCanvasSize();
+      }
+
+      // 画面の表示領域とキャンバスの大きさを常に一致させる。
+      // 両者がずれると、キャンバスが縦か横に引き伸ばされて、円が楕円に見える。
+      // (iPadのSafariのバーの出入りや、向きの切り替えで起こりやすい)
+      function syncCanvasSize() {
+        const parent = document.getElementById('game-area');
+        const w = parent.clientWidth;
+        const h = parent.clientHeight;
+        if (w === 0 || h === 0 || (w === width && h === height)) return;
+
+        const oldCx = dishCenter.x;
+        const oldCy = dishCenter.y;
+        const oldR = dishRadius;
+
+        resizeCanvas(w, h);
+        dishCenter.x = width * 0.5;
+        dishCenter.y = height * DISH_CENTER_Y;
+        dishRadius = min(width, height) * DISH_SCALE * 0.5;
+
+        // 既にある変形体・エサ・子実体も、新しいシャーレの位置と大きさに合わせて動かす
+        // (縦横に均等な倍率で動かすので、形はゆがまない)
+        const k = oldR > 0 ? dishRadius / oldR : 1;
+        const mx = (x) => dishCenter.x + (x - oldCx) * k;
+        const my = (y) => dishCenter.y + (y - oldCy) * k;
+        for (const n of slimeNodes) { n.x = mx(n.x); n.y = my(n.y); }
+        for (const t of slimeTips) { t.x = mx(t.x); t.y = my(t.y); t.vx *= k; t.vy *= k; }
+        for (const f of foods) { f.x = mx(f.x); f.y = my(f.y); }
+        for (const b of fructificationBodies) { b.x = mx(b.x); b.y = my(b.y); }
+        for (const q of particles) { q.x = mx(q.x); q.y = my(q.y); }
+      }
+    </script>
+  </body>
+</html>

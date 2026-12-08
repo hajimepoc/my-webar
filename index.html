@@ -186,9 +186,12 @@
       color: #e5d39d;
     }
 
+    /* 獲得した変形菌の画像。img/発見0〜5.png がマーカーごとに入れ替わる。縦横比はそのまま */
     #success img {
-      width: 180px;
-      height: 180px;
+      width: auto;
+      height: auto;
+      max-width: min(70vw, 320px);
+      max-height: 38dvh;
       object-fit: contain;
     }
 
@@ -218,11 +221,7 @@
       look-controls="enabled: false">
     </a-camera>
 
-    <!-- 1番目のマーカー -->
-    <a-entity
-      id="marker"
-      mindar-image-target="targetIndex: 0">
-    </a-entity>
+    <!-- マーカー(0〜5番)は下のJSで a-scene に追加する -->
 
   </a-scene>
 
@@ -256,10 +255,11 @@
     <h1>変形菌 GET!</h1>
 
     <img
-      src="https://placehold.co/300x300/e7e2bd/49613c?text=SLIME+MOLD"
+      id="findImg"
+      src="img/発見0.png"
       alt="獲得した変形菌">
 
-    <p>新しい変形菌を発見した！</p>
+    <p id="findName">新しい変形菌を発見した！</p>
 
     <button id="bookButton">
       図鑑を見る
@@ -272,7 +272,20 @@
 
   <script>
     const scene = document.querySelector("a-scene");
-    const marker = document.querySelector("#marker");
+    // ===== 6つのマーカーごとの内容 =====
+    // 並び順は targets.mind に画像を入れた順番(0番目、1番目…)と同じにする。
+    // img: 獲得画面に出す画像 / name: 獲得画面に出す名前
+    const FINDS = [
+      { img: "img/発見0.png", name: "ムラサキホコリ" },
+      { img: "img/発見1.png", name: "ジクホコリ" },
+      { img: "img/発見2.png", name: "タチフンホコリ" },
+      { img: "img/発見3.png", name: "テリエカタホコリ" },
+      { img: "img/発見4.png", name: "アミサカズキホコリ" },
+      { img: "img/発見5.png", name: "エツキクダホコリ" }
+    ];
+    const findImg = document.querySelector("#findImg");
+    const findName = document.querySelector("#findName");
+    let foundId = null; // 見つけたマーカーの番号
 
     const startButton = document.querySelector("#startButton");
     const startScreen = document.querySelector("#start");
@@ -284,21 +297,28 @@
     let found = false;
     let started = false;
 
-    // マーカーを発見したとき
-    marker.addEventListener("targetFound", () => {
-      if (found) return;
+    // マーカーを6つ作り、見つかった番号で表示を切り替える
+    FINDS.forEach((item, i) => {
+      const el = document.createElement("a-entity");
+      el.setAttribute("mindar-image-target", "targetIndex: " + i);
+      el.addEventListener("targetFound", () => {
+        if (found) return; // 最初に見つかった1つだけ採用
+        found = true;
+        foundId = i;
 
-      found = true;
-
-      message.textContent = "変形菌を発見しました！";
-      magnifier.classList.add("found"); // 枠が光る
-      successScreen.style.display = "flex";
+        findImg.src = item.img;
+        findName.textContent = item.name + " を発見した！";
+        message.textContent = "変形菌を発見しました！";
+        magnifier.classList.add("found"); // 枠が光る
+        successScreen.style.display = "flex";
+      });
+      scene.appendChild(el); // a-scene の直下に置く
     });
 
     // 図鑑へ移動
     document.querySelector("#bookButton")
       .addEventListener("click", () => {
-        location.href = "zukan.html";
+        location.href = "zukan" + foundId + ".html"; // 例: 0番 → zukan0.html
       });
 
     // AR開始
