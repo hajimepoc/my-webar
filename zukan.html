@@ -407,6 +407,37 @@
         height: auto;
         border-radius: 12px;
       }
+      /* 時間経過の枠は、シャーレの中心(画面の左右中央)に合わせる */
+      .time-display {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      /* 画面が狭いときは、ロゴやボタンと重ならないよう通常の並びに戻す */
+      @media (max-width: 720px) {
+        .time-display { position: static; transform: none; }
+      }
+      /* エンディング画面(全画面。画像は縦横比を保って画面に収める) */
+      #endingScreen {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        align-items: center;
+        justify-content: center;
+        background: #0f1a15;
+        opacity: 0;
+        transition: opacity 0.5s ease; /* 0.5秒かけてフェードイン */
+      }
+      #endingScreen.show { opacity: 1; }
+      #endingScreen img {
+        max-width: 100vw;
+        max-height: 100dvh;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+      }
     </style>
   </head>
   <body>
@@ -437,7 +468,7 @@
 
         <div class="hud-right">
           <button id="resetBtn" type="button">タイトルへ</button>
-          <button id="observeBtn" class="button-secondary" type="button">もう一度観察する</button>
+          <button id="observeBtn" class="button-secondary" type="button">もう一度見てみる</button>
         </div>
       </div>
 
@@ -446,18 +477,23 @@
       <!-- 画面の下: 操作ボタンと説明文をまとめて配置 -->
       <div class="bottom-stack">
       <div class="action-row">
-        <button id="ffBtn" class="button-secondary" type="button" style="display: none">飢餓を早送り</button>
-        <button id="fructifyBtn" class="button-primary" type="button" disabled>光の刺激を与える</button>
+        <button id="ffBtn" class="button-secondary" type="button" style="display: none">おなかがすくまで早送り</button>
+        <button id="fructifyBtn" class="button-primary" type="button" disabled>光をあててみる</button>
         <button id="explainBtn" class="button-primary" type="button" style="display: none;">解説を見る</button>
       </div>
 
       <div class="help-panel">
-        <div id="statusMessage">観察中です。</div>
-        画面をタップして餌（オートミール）を置いてください。<br />
+        <div id="statusMessage">そっと見守ろう。</div>
+        <span id="feedHint">画面をタップして、オートミールを置いてみよう。<br /></span>
         変形菌はカビやキノコではなく、アメーバの仲間です。時間の流れは早送りです。
       </div>
       </div>
 
+    </div>
+
+    <!-- 「タイトルへ」を押したあとに5秒間出すエンディング画像 -->
+    <div id="endingScreen" aria-label="エンディング">
+      <img src="img/ending.png" alt="" onerror="location.href='index.html'">
     </div>
 
     <!-- 子実体ができたあとに開く解説 -->
@@ -497,7 +533,7 @@
         // 変形体全体の濃さ(倍率)。1.0で標準、大きいほどはっきり見える(最大で不透明)
         slimeOpacity: 1.3,
 
-        // ----- 餌（オートミール） -----
+        // ----- エサ（オートミール） -----
         // フレークの色
         food: [245, 238, 221],
         // フレークの下の影
@@ -560,8 +596,8 @@
       const MORPH_START_H = 10;  // 光の刺激から約10時間は、見た目が変わらない
       const MORPH_END_H = 18;    // 形の変化は、刺激から約18時間で完了する
       const FF_FACTOR = 8;       // 飢餓の早送りの倍率(時間表示の進みだけが速くなる)
-      const REACT_RANGE_RATIO = 0.6; // 餌に気づける距離(シャーレの半径に対する割合)。これより遠い餌には反応しない
-      const FOOD_EAT_SEC = 25;   // 先端が触れている間に、餌がなくなるまでの秒数
+      const REACT_RANGE_RATIO = 0.6; // エサに気づける距離(シャーレの半径に対する割合)。これより遠いエサには反応しない
+      const FOOD_EAT_SEC = 25;   // 先端が触れている間に、エサがなくなるまでの秒数
       let everFed = false;
       let starveHours = 0;  // 飢餓が続いた時間(画面上)
       let simHours = 0;     // 観察開始からの経過時間(画面上)
@@ -591,8 +627,17 @@
         resetButton = document.getElementById('resetBtn');
         document.querySelector('.time-display .label').textContent = `観察開始から(早送り:1秒＝${HOURS_PER_SEC}時間)`;
         // 「タイトルへ」を押すと、トップページ(index.html)に戻る
+        // 押したら ending.png を4秒間表示してから戻る
+        const ENDING_SEC = 4;
+        let ending = false;
         document.getElementById('resetBtn').addEventListener('click', () => {
-          location.href = 'index.html';
+          if (ending) return;
+          ending = true;
+          const screen = document.getElementById('endingScreen');
+          screen.style.display = 'flex';
+          screen.getBoundingClientRect(); // 表示を確定させてから、フェードインを始める
+          screen.classList.add('show');
+          setTimeout(() => { location.href = 'index.html'; }, ENDING_SEC * 1000);
         });
         document.getElementById('fructifyBtn').addEventListener('click', startFructification);
         document.getElementById('ffBtn').addEventListener('click', () => { ffOn = !ffOn; });
@@ -628,7 +673,7 @@
         ffOn = false;
         lightFlashAt = -99999;
         observationStartedAt = performance.now();
-        document.getElementById('statusMessage').textContent = '観察中です。';
+        document.getElementById('statusMessage').textContent = 'そっと見守ろう。';
         document.getElementById('fructifyBtn').style.display = 'inline-flex';
         updateTimeDisplay();
 
@@ -721,7 +766,7 @@
 
       function addFoodAt(x, y) {
         everFed = true;
-        starveHours = 0; // 餌を食べると、飢餓の経過はリセットされる
+        starveHours = 0; // エサを食べると、飢餓の経過はリセットされる
         foods.push({
           x,
           y,
@@ -765,7 +810,7 @@
           }
         }
 
-        // 餌から出る成分を感じ取れる範囲にある餌にだけ反応する
+        // エサから出る成分を感じ取れる範囲にあるエサにだけ反応する
         return bestDist <= reactRange() ? best : null;
       }
 
@@ -876,7 +921,7 @@
         const dt = deltaTime * 0.001;
 
         if (state === 'observe') {
-          foods = foods.filter((f) => f.amount > 0); // 食べ尽くした餌は消える
+          foods = foods.filter((f) => f.amount > 0); // 食べ尽くしたエサは消える
           if (everFed && foods.length === 0) {
             starveHours = Math.min(STARVE_HOURS, starveHours + dt * HOURS_PER_SEC * (ffOn ? FF_FACTOR : 1));
           }
@@ -989,7 +1034,7 @@
             }
           }
 
-          // 先端が触れている間、餌を食べて減らす
+          // 先端が触れている間、エサを食べて減らす
           for (const food of foods) {
             const d = Math.hypot(food.x - tip.x, food.y - tip.y);
             if (d < food.size * 0.85 + 18) {
@@ -1062,7 +1107,7 @@
         }
 
         for (const food of foods) {
-          const scale = 0.35 + 0.65 * food.amount; // 餌は生き物ではないので脈動させず、食べられると小さくなる
+          const scale = 0.35 + 0.65 * food.amount; // エサは生き物ではないので脈動させず、食べられると小さくなる
 
           push();
           translate(food.x, food.y);
@@ -1201,19 +1246,19 @@
         return dishRadius * REACT_RANGE_RATIO;
       }
 
-      // 置かれた餌が全部、どの先端からも遠すぎて気づけない状態か
+      // 置かれたエサが全部、どの先端からも遠すぎて気づけない状態か
       function isFoodOutOfReach() {
         return foods.length > 0 && foods.every((f) =>
           slimeTips.every((t) => Math.hypot(f.x - t.x, f.y - t.y) > reactRange())
         );
       }
 
-      // 餌を置いたあとの実況
+      // エサを置いたあとの実況
       function foodNarration() {
         const now = millis();
-        if (foods.some((f) => f.amount < 1)) return '餌を食べています。';
-        if (foods.every((f) => now - f.placedAt < 2200)) return '餌の成分を感じ取りはじめています。';
-        return '餌に向かっています。';
+        if (foods.some((f) => f.amount < 1)) return 'もぐもぐ食べているところ。';
+        if (foods.every((f) => now - f.placedAt < 2200)) return 'エサのにおいに気づいたみたい。';
+        return 'エサに向かって進んでいるよ。';
       }
 
       function starvedHours() {
@@ -1243,16 +1288,18 @@
             : hh < MORPH_START_H ? '準備中：見た目は変わりません' : '形が変わっています';
         }
 
+        // エサを置けるのは観察中だけ。光の刺激のあとは案内を消す
+        document.getElementById('feedHint').style.display = state === 'observe' ? '' : 'none';
         // 子実体ができたら、解説ボタンを表示する
         document.getElementById('explainBtn').style.display = state === 'fruited' ? 'inline-flex' : 'none';
         const starving = state === 'observe' && everFed && foods.length === 0;
         const competent = isCompetent();
         let msg;
         if (state === 'observe') {
-          if (!everFed) msg = '変形体は、1つの細胞が大きく広がった姿です。餌（オートミール）を置くと、その方向へ進みます。';
-          else if (isFoodOutOfReach()) msg = '餌が遠くて、変形体が気づけません。変形体は餌から出る成分を感じ取って進むので、近くに置いてみよう。';
+          if (!everFed) msg = '変形体は、1つの細胞が大きく広がった姿です。エサ（オートミール）を置くと、その方向へ進みます。';
+          else if (isFoodOutOfReach()) msg = 'エサが遠くて、変形体が気づけません。変形体はエサから出る成分を感じ取って進むので、近くに置いてみよう。';
           else if (foods.length > 0) msg = foodNarration();
-          else if (!competent) msg = '餌がなくなりました。変形体は動き続けますが、少しずつ体が細くなり、胞子をつくる準備が体の中で進みます。';
+          else if (!competent) msg = 'エサがなくなりました。変形体は動き続けますが、少しずつ体が細くなり、胞子をつくる準備が体の中で進みます。';
           else msg = '胞子をつくる準備ができました。短い光の刺激が引き金になります。';
           btn.disabled = !competent;
         } else if (state === 'fructifying') {
@@ -1273,15 +1320,15 @@
         if (showGauge) {
           document.getElementById('starveFill').style.width = (starveHours / STARVE_HOURS) * 100 + '%';
           document.getElementById('starveLabel').textContent = competent
-            ? `飢餓 ${STARVE_HOURS}時間：準備完了`
-            : `飢餓 ${Math.floor(starveHours)} / ${STARVE_HOURS}時間`;
+            ? `おなかがすくまで ${STARVE_HOURS}時間：準備完了`
+            : `おなかがすくまで ${Math.floor(starveHours)} / ${STARVE_HOURS}時間`;
         }
 
         // 飢餓の早送りボタン(飢餓の待ち時間の間だけ表示)
         const showFF = starving && !competent;
         ff.style.display = showFF ? 'inline-flex' : 'none';
         if (!showFF) ffOn = false;
-        ff.textContent = ffOn ? `早送り中 ×${FF_FACTOR}（タップで戻す）` : `飢餓を早送り ×${FF_FACTOR}`;
+        ff.textContent = ffOn ? `早送り中 ×${FF_FACTOR}（タップで戻す）` : `おなかがすくまで早送り ×${FF_FACTOR}`;
 
         const rate = HOURS_PER_SEC * (ffOn ? FF_FACTOR : 1);
         const label = document.querySelector('.time-display .label');
@@ -1455,7 +1502,7 @@
         dishCenter.y = height * DISH_CENTER_Y;
         dishRadius = min(width, height) * DISH_SCALE * 0.5;
 
-        // 既にある変形体・餌・子実体も、新しいシャーレの位置と大きさに合わせて動かす
+        // 既にある変形体・エサ・子実体も、新しいシャーレの位置と大きさに合わせて動かす
         // (縦横に均等な倍率で動かすので、形はゆがまない)
         const k = oldR > 0 ? dishRadius / oldR : 1;
         const mx = (x) => dishCenter.x + (x - oldCx) * k;
