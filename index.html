@@ -19,7 +19,7 @@
       margin: 0;
       overflow: hidden;
       font-family: sans-serif;
-      background: #243c2c;
+      background: #263c30; /* zukanと同じ背景色 */
       color: white;
     }
 
@@ -136,7 +136,7 @@
       position: fixed;
       z-index: 20;
       inset: 0;
-      background: #243c2c;
+      background: #263c30; /* zukanと同じ背景色 */
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -144,6 +144,15 @@
       gap: 25px;
       text-align: center;
       padding: 25px;
+    }
+
+    /* スタート画面のロゴ画像。縦横比はそのまま、画面に収まる大きさにする */
+    .start-logo {
+      width: auto;
+      height: auto;
+      max-width: min(72vw, 380px);
+      max-height: 26dvh;
+      object-fit: contain;
     }
 
     .start-area h1 {
@@ -172,7 +181,7 @@
       position: fixed;
       z-index: 30;
       inset: 0;
-      background: rgba(28, 53, 36, 0.96);
+      background: rgba(38, 60, 48, 0.96); /* zukanと同じ背景色 */
       justify-content: center;
       align-items: center;
       flex-direction: column;
@@ -225,11 +234,6 @@
 
   </a-scene>
 
-  <!-- タイトル -->
-  <div class="header">
-    FOREST EXPLORER
-  </div>
-
   <!-- 虫眼鏡 -->
   <div class="magnifier" id="magnifier"></div>
 
@@ -240,13 +244,10 @@
 
   <!-- スタート画面 -->
   <div class="start-area" id="start">
-    <h1>森の探索</h1>
-    <p>
-      虫眼鏡を使って<br>
-      森に隠れた変形菌を見つけよう。
-    </p>
+    <img id="startLogo" class="start-logo" alt="変形菌の森">
+    <h1 id="startLogoText" style="display: none">変形菌の森</h1>
     <button id="startButton">
-      変形菌を採取する
+      採取する
     </button>
   </div>
 
@@ -272,6 +273,26 @@
 
   <script>
     const scene = document.querySelector("a-scene");
+
+    // ===== スタート画面のロゴ =====
+    // ロゴ.png を表示する。見つからないときは別のファイル名を順に試し、
+    // 全部だめなら文字(変形菌の森)を表示する。
+    // (Macで作った日本語ファイル名は、濁点の持ち方が違うことがあるため、その形も試す)
+    (() => {
+      const logo = document.getElementById("startLogo");
+      const names = ["ロゴ.png", "ロゴ.png".normalize("NFD"), "logo.png"];
+      let n = 0;
+      logo.addEventListener("error", () => {
+        n++;
+        if (n < names.length) {
+          logo.src = "img/" + names[n];
+        } else {
+          logo.style.display = "none";
+          document.getElementById("startLogoText").style.display = "block";
+        }
+      });
+      logo.src = "img/" + names[0];
+    })();
     // ===== 6つのマーカーごとの内容 =====
     // 並び順は targets.mind に画像を入れた順番(0番目、1番目…)と同じにする。
     // img: 獲得画面に出す画像 / name: 獲得画面に出す名前
