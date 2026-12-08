@@ -444,11 +444,7 @@
     <div class="app">
       <div class="hud">
         <div class="title-wrap logo-box">
-          <img
-            src="img/ロゴ.png"
-            alt="変形菌の森"
-            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';"
-          />
+          <img id="logoImg" alt="変形菌の森" />
           <span class="logo-fallback">変形菌の森</span>
         </div>
 
@@ -587,6 +583,37 @@
         { src: `img/fruit${SPECIES_ID}_2.png`, from: 0.50, to: 0.78 }, // 柄が伸びた状態
         { src: `img/fruit${SPECIES_ID}_3.png`, from: 0.72, to: 1.00 }  // 完成形
       ];
+      // ===== 音 =====
+      // 音声ファイルは sound フォルダに置く(置き場所を変えるときは SOUND_DIR を書き換える)
+      // ブラウザは、画面を触る前の音を止めるので、すべて「触った瞬間」に鳴らす
+      const SOUND_DIR = 'sound/';
+      const sounds = {
+        ambient: new Audio(SOUND_DIR + '環境音.mp3'), // 最初のエサを置いたときから、ずっと流れる
+        food: new Audio(SOUND_DIR + '餌.mp3'),        // エサを置くたびに鳴る
+        light: new Audio(SOUND_DIR + '光.mp3'),       // 「光をあててみる」を押したとき
+        explain: new Audio(SOUND_DIR + '解説.mp3')    // 「解説を見る」を押したとき
+      };
+      sounds.ambient.loop = true;
+      sounds.ambient.volume = 0.35; // 環境音の大きさ(0〜1)
+      Object.values(sounds).forEach((a) => { a.preload = 'auto'; });
+      let ambientStarted = false;
+      function startAmbient() {
+        if (ambientStarted) return;
+        ambientStarted = true;
+        try {
+          const p = sounds.ambient.play();
+          if (p && p.catch) p.catch(() => { ambientStarted = false; }); // 鳴らせなかったら、次の機会にもう一度
+        } catch (e) { ambientStarted = false; }
+      }
+      function playSound(name) {
+        const a = sounds[name];
+        try {
+          a.currentTime = 0;
+          const p = a.play();
+          if (p && p.catch) p.catch(() => {});
+        } catch (e) { /* 音が鳴らなくても、体験は続ける */ }
+      }
+
       const FRUIT_IMG_HEIGHT = 80;  // イラストの基準の高さ(px)
       const FRUIT_MAX_DELAY = 0.15; // 個体ごとの開始のずれ(最大)
       let fruitImages = [];
@@ -626,6 +653,23 @@
           loadFruitImage(stage.src, i);
         });
 
+        // ロゴ画像の読み込み。見つからないときは別のファイル名を順に試し、
+        // 全部だめなら文字のロゴ(変形菌の森)を表示する。
+        // (Macで作った日本語ファイル名は、濁点の持ち方が違うことがあるため、その形も試す)
+        const logoImg = document.getElementById('logoImg');
+        const logoNames = ['ロゴ.png', 'ロゴ.png'.normalize('NFD'), 'logo.png'];
+        let logoTry = 0;
+        logoImg.addEventListener('error', () => {
+          logoTry++;
+          if (logoTry < logoNames.length) {
+            logoImg.src = 'img/' + logoNames[logoTry];
+          } else {
+            logoImg.style.display = 'none';
+            logoImg.nextElementSibling.style.display = 'inline-block';
+          }
+        });
+        logoImg.src = 'img/' + logoNames[0];
+
         resetButton = document.getElementById('resetBtn');
         document.querySelector('.time-display .label').textContent = `観察開始から(早送り:1秒＝${HOURS_PER_SEC}時間)`;
         // 「タイトルへ」を押すと、トップページ(index.html)に戻る
@@ -647,7 +691,7 @@
 
         // 子実体ができたあとの「解説を見る」
         const explainDialog = document.getElementById('explainDialog');
-        document.getElementById('explainBtn').addEventListener('click', () => explainDialog.showModal());
+        document.getElementById('explainBtn').addEventListener('click', () => { playSound('explain'); explainDialog.showModal(); });
         document.getElementById('explainClose').addEventListener('click', () => explainDialog.close());
         canvasParent.addEventListener('pointerdown', handlePointerDown);
 
@@ -764,6 +808,8 @@
         }
 
         addFoodAt(x, y);
+        startAmbient();      // 最初のエサで、環境音が始まる
+        playSound('food');
       }
 
       function addFoodAt(x, y) {
@@ -853,6 +899,7 @@
 
       function startFructification() {
         if (state !== 'observe' || !isCompetent()) return;
+        playSound('light');
         freezeFrame = frameCount;
         lightFlashAt = millis(); // 短い光の刺激
         state = 'fructifying';
@@ -1310,7 +1357,7 @@
             ? '光を受けました。見た目はまだ変わりませんが、体の中では胞子形成の準備が進んでいます。'
             : '変形体が集まり、子実体に変わっています。';
         } else {
-          msg = `正体は、テリエカタホコリでした。中に胞子が入っています。実際には、光の刺激から約${MORPH_END_H}時間かかります。「解説を見る」で、いま見たことを確認できます。`;
+          msg = `正体は、テリエカタホコリでした。中に胞子が入っています。「解説を見る」で、変形菌の説明を確認しよう。`;
         }
         const el = document.getElementById('statusMessage');
         if (el.textContent !== msg) el.textContent = msg;
