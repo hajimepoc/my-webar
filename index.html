@@ -150,8 +150,8 @@
     .start-logo {
       width: auto;
       height: auto;
-      max-width: min(72vw, 380px);
-      max-height: 26dvh;
+      max-width: min(86vw, 456px);  /* 以前(72vw, 380px)の1.2倍 */
+      max-height: 31dvh;            /* 以前26dvhの1.2倍 */
       object-fit: contain;
     }
 
@@ -164,9 +164,9 @@
       border: none;
       background: #d4bd8b;
       color: #263d2d;
-      padding: 15px 35px;
-      border-radius: 40px;
-      font-size: 16px;
+      padding: 21px 49px;   /* 以前(15px 35px)の1.4倍 */
+      border-radius: 56px;
+      font-size: 22px;      /* 以前16pxの1.4倍 */
       font-weight: bold;
       cursor: pointer;
     }
@@ -263,11 +263,11 @@
     <p id="findName">新しい変形菌を発見した！</p>
 
     <button id="bookButton">
-      図鑑を見る
+      観察する
     </button>
 
     <p class="sub">
-      あなたの図鑑に新しい仲間が加わりました
+      シャーレに入れて観察しよう
     </p>
   </div>
 
@@ -295,14 +295,15 @@
     })();
     // ===== 6つのマーカーごとの内容 =====
     // 並び順は targets.mind に画像を入れた順番(0番目、1番目…)と同じにする。
-    // img: 獲得画面に出す画像 / name: 獲得画面に出す名前
+    // img: 獲得画面に出す画像 / place: 見つけた場所(オブジェクト)の言い方
+    // 種名はここでは言わず、図鑑ページの最後で「正体は、〇〇でした」と明かす
     const FINDS = [
-      { img: "img/発見0.png", name: "ムラサキホコリ" },
-      { img: "img/発見1.png", name: "ジクホコリ" },
-      { img: "img/発見2.png", name: "タチフンホコリ" },
-      { img: "img/発見3.png", name: "テリエカタホコリ" },
-      { img: "img/発見4.png", name: "アミサカズキホコリ" },
-      { img: "img/発見5.png", name: "エツキクダホコリ" }
+      { img: "img/発見0.png", place: "倒れた朽ち木" },
+      { img: "img/発見1.png", place: "茶色の落ち葉" },
+      { img: "img/発見2.png", place: "切り株の上" },
+      { img: "img/発見3.png", place: "緑の落ち葉" },
+      { img: "img/発見4.png", place: "赤茶色の落ち葉" },
+      { img: "img/発見5.png", place: "木片" }
     ];
     const findImg = document.querySelector("#findImg");
     const findName = document.querySelector("#findName");
@@ -328,7 +329,7 @@
         foundId = i;
 
         findImg.src = item.img;
-        findName.textContent = item.name + " を発見した！";
+        findName.textContent = item.place + "から、変形菌を採取した！";
         message.textContent = "変形菌を発見しました！";
         magnifier.classList.add("found"); // 枠が光る
         successScreen.style.display = "flex";
