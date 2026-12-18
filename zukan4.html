@@ -55,7 +55,7 @@
         max-height: 100vh;
         background: linear-gradient(180deg, rgba(38, 60, 48, 0.96), rgba(20, 32, 28, 0.96));
         overflow: hidden;
-        border: 1px solid rgba(166, 181, 138, 0.18);
+        /* 左右の薄い枠線は、なくした */
       }
 
       .hud {
@@ -136,6 +136,27 @@
         display: block;
         max-width: 100%;
         max-height: 100%;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+        filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
+      }
+
+      /* ロゴの下に、いま観察している変形菌の画像(発見N.png)を表示する */
+      .logo-stack {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        height: 54px;       /* ロゴの高さのまま。下の画像は、はみ出して表示する(右のボタンの位置を変えないため) */
+        overflow: visible;
+        pointer-events: none;
+      }
+
+      .found-thumb {
+        display: none;
+        max-width: min(24vw, 176px);
+        max-height: 74px;
         width: auto;
         height: auto;
         object-fit: contain;
@@ -281,6 +302,15 @@
           min-width: 80px;
         }
 
+        .logo-stack {
+          height: 42px;
+        }
+
+        .found-thumb {
+          max-height: 51px;
+          max-width: 96px;
+        }
+
         .action-row {
           right: 12px;
           top: max(88px, calc(env(safe-area-inset-top) + 82px));
@@ -346,13 +376,17 @@
       }
       @media (prefers-reduced-motion: reduce) { #fructifyBtn:not(:disabled) { animation: none; } }
 
+      /* 子実体ができたら、「解説を見る」も同じように光って、押してほしいことを知らせる */
+      #explainBtn { background: var(--slime); color: #1d2b26; border-color: rgba(255, 255, 255, 0.7); animation: readyGlow 1.8s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) { #explainBtn { animation: none; } }
+
       /* 説明パネル: 文字を大きく、背景を濃くして読みやすく */
       .help-panel {
         position: static;
-        width: 100%;
-        max-width: 820px;
+        width: fit-content;          /* 文字の長さに合わせて、右の余白が出ないようにする */
+        max-width: min(1066px, 100%);
         background: rgba(16, 25, 23, 0.78);
-        font-size: clamp(1rem, 2.2vw, 1.2rem);
+        font-size: clamp(1.3rem, 2.86vw, 1.56rem); /* 以前(1rem〜1.2rem)の1.3倍 */
         pointer-events: none;
       }
       #statusMessage { font-weight: 700; margin-bottom: 4px; }
@@ -380,6 +414,12 @@
         line-break: strict;
         word-break: auto-phrase;
         text-wrap: pretty;
+      }
+      /* 下の説明文: 文のまとまり(「|」や<wbr>の位置)でだけ改行する。長すぎるときだけ、途中で切れる */
+      .help-panel {
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+        text-wrap: balance;
       }
 
       /* 解説ダイアログ */
@@ -443,9 +483,12 @@
   <body>
     <div class="app">
       <div class="hud">
-        <div class="title-wrap logo-box">
-          <img id="logoImg" alt="変形菌の森" />
-          <span class="logo-fallback">変形菌の森</span>
+        <div class="logo-stack">
+          <div class="title-wrap logo-box">
+            <img id="logoImg" alt="変形菌の森" />
+            <span class="logo-fallback">変形菌の森</span>
+          </div>
+          <img id="foundImg" class="found-thumb" alt="観察中の変形菌" />
         </div>
 
         <div class="time-display">
@@ -480,8 +523,7 @@
 
       <div class="help-panel">
         <div id="statusMessage">そっと見守ろう。</div>
-        <span id="feedHint">画面をタップして、オートミールを置いてみよう。<br /></span>
-        変形菌はカビやキノコではなく、アメーバの仲間です。時間の流れは早送りです。
+        <span id="feedHint">画面をタップして、<wbr>オートミールを<wbr>置いてみよう。</span>
       </div>
       </div>
 
@@ -571,6 +613,10 @@
       let fructificationPhase = 0;
       let fructificationStart = 0;
       let fructificationBodies = [];
+      // 完成の演出(胞子が舞う・光の輪・ぽんと弾む)
+      let spores = [];
+      let fruitedAt = -99999;
+      const REDUCE_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       let resetButton = null;
 
       // ===== 子実体イラスト差し替えの設定 =====
@@ -670,6 +716,22 @@
         });
         logoImg.src = 'img/' + logoNames[0];
 
+        // ロゴの下に、観察中の変形菌の画像(発見N.png)を表示する。見つからなければ何も出さない
+        const foundImg = document.getElementById('foundImg');
+        const foundName = `発見${SPECIES_ID}.png`;
+        const foundNames = [foundName, foundName.normalize('NFD'), `found${SPECIES_ID}.png`];
+        let foundTry = 0;
+        foundImg.addEventListener('load', () => { foundImg.style.display = 'block'; });
+        foundImg.addEventListener('error', () => {
+          foundTry++;
+          if (foundTry < foundNames.length) {
+            foundImg.src = 'img/' + foundNames[foundTry];
+          } else {
+            foundImg.style.display = 'none';
+          }
+        });
+        foundImg.src = 'img/' + foundNames[0];
+
         resetButton = document.getElementById('resetBtn');
         document.querySelector('.time-display .label').textContent = `観察開始から(早送り:1秒＝${HOURS_PER_SEC}時間)`;
         // 「タイトルへ」を押すと、トップページ(index.html)に戻る
@@ -701,6 +763,8 @@
 
         observationStartedAt = performance.now();
         resetGame();
+        fitHelpPanel();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHelpPanel); // 文字の書体が読み込まれたあとにも、測り直す
       }
 
       function resetGame() {
@@ -713,6 +777,8 @@
         fructificationPhase = 0;
         fructificationStart = 0;
         fructificationBodies = [];
+        spores = [];
+        fruitedAt = -99999;
         everFed = false;
         starveHours = 0;
         simHours = 0;
@@ -1000,6 +1066,7 @@
 
           if (fructificationPhase >= 1) {
             state = 'fruited';
+            burstSpores();
             const message = document.getElementById('statusMessage');
             message.textContent = '正体は、アミサカズキホコリでした。';
             document.getElementById('fructifyBtn').style.display = 'none';
@@ -1319,6 +1386,36 @@
       }
 
       // 各段階で、実際の変形菌の性質に沿った説明を表示する
+      // 下の説明の枠を、文字の長さにぴったり合わせる(右に余白が出ないようにする)
+      // text-wrap: balance で行が短くなっても、枠の幅は縮まないので、実際の行の幅を測って決める
+      function fitHelpPanel() {
+        const panel = document.querySelector('.help-panel');
+        if (!panel) return;
+        panel.style.width = '';
+        let maxW = 0;
+        ['statusMessage', 'feedHint'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (!el || el.offsetParent === null) return;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          // <wbr>で文字が分かれていると、かたまりごとの四角が返るので、同じ行のものは左端〜右端でまとめて、行の幅にする
+          const lines = {};
+          for (const rc of range.getClientRects()) {
+            if (rc.width <= 0) continue;
+            const key = Math.round(rc.top / 4);
+            const ln = lines[key] || (lines[key] = { l: rc.left, r: rc.right });
+            ln.l = Math.min(ln.l, rc.left);
+            ln.r = Math.max(ln.r, rc.right);
+          }
+          Object.values(lines).forEach((ln) => { maxW = Math.max(maxW, ln.r - ln.l); });
+        });
+        if (maxW <= 0) return;
+        const cs = getComputedStyle(panel);
+        const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)
+                    + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+        panel.style.width = Math.ceil(maxW + extra + 2) + 'px';
+      }
+
       function updateStatus() {
         const btn = document.getElementById('fructifyBtn');
         const ff = document.getElementById('ffBtn');
@@ -1338,29 +1435,32 @@
         }
 
         // エサを置けるのは観察中だけ。光の刺激のあとは案内を消す
-        document.getElementById('feedHint').style.display = state === 'observe' ? '' : 'none';
+        // エサがなくなったら、案内は消す(そのあとは、光の刺激の準備を見守る段階のため)
+        const waitingStarve = everFed && foods.length === 0;
+        document.getElementById('feedHint').style.display = (state === 'observe' && !waitingStarve) ? '' : 'none';
         // 子実体ができたら、解説ボタンを表示する
         document.getElementById('explainBtn').style.display = state === 'fruited' ? 'inline-flex' : 'none';
         const starving = state === 'observe' && everFed && foods.length === 0;
         const competent = isCompetent();
         let msg;
         if (state === 'observe') {
-          if (!everFed) msg = '変形体は、1つの細胞が大きく広がった姿です。エサ（オートミール）を置くと、その方向へ進みます。';
-          else if (isFoodOutOfReach()) msg = 'エサが遠くて、変形体が気づけません。変形体はエサから出る成分を感じ取って進むので、近くに置いてみよう。';
+          if (!everFed) msg = 'エサ\u2060（オートミール）を置くと、|その方向へ進みます。';
+          else if (isFoodOutOfReach()) msg = 'エサが遠くて、|変形体が気づけません。|変形体はエサから出る成分を|感じ取って進むので、|近くに置いてみよう。';
           else if (foods.length > 0) msg = foodNarration();
-          else if (!competent) msg = 'エサがなくなりました。変形体は動き続けますが、少しずつ体が細くなり、胞子をつくる準備が体の中で進みます。';
-          else msg = '胞子をつくる準備ができました。短い光の刺激が引き金になります。';
+          else if (!competent) msg = 'エサがなくなりました。|変形体は動き続けますが、|少しずつ体が細くなり、|胞子をつくる準備が|体の中で進みます。';
+          else msg = '胞子をつくる準備ができました。|短い光の刺激が|引き金になります。';
           btn.disabled = !competent;
         } else if (state === 'fructifying') {
           const h = ((millis() - fructificationStart) / 1000) * HOURS_PER_SEC;
           msg = h < MORPH_START_H
-            ? '光を受けました。見た目はまだ変わりませんが、体の中では胞子形成の準備が進んでいます。'
-            : '変形体が集まり、子実体に変わっています。';
+            ? '光を受けました。|見た目はまだ変わりませんが、|体の中では|胞子形成の準備が進んでいます。'
+            : '変形体が集まり、|子実体に変わっています。';
         } else {
-          msg = `正体は、アミサカズキホコリでした。中に胞子が入っています。「解説を見る」で、変形菌の説明を確認しよう。`;
+          msg = `正体は、|アミサカズキホコリでした。|中に胞子が入っています。|「解説を見る」で、|変形菌の説明を|確認しよう。`;
         }
         const el = document.getElementById('statusMessage');
-        if (el.textContent !== msg) el.textContent = msg;
+        msg = msg.replace(/\|/g, '\u200b'); // 「|」の位置で、改行できるようにする(文のまとまりで切れるように)
+        if (el.textContent !== msg) { el.textContent = msg; fitHelpPanel(); }
 
         // 飢餓のゲージ(体の中の準備は見た目では分からないので、ゲージで示す)
         const showGauge = starving || competent;
@@ -1491,7 +1591,10 @@
             if (alpha < 0.01) continue;
 
             const img = fruitImages[i];
-            const h = FRUIT_IMG_HEIGHT * body.size * (0.55 + 0.45 * eased);
+            // 完成の瞬間に、ぽんと弾む(個体ごとに少しずらす)
+            const pt = constrain(((millis() - fruitedAt) / 1000 - body.delay * 0.6) / CELEBRATION.popSec, 0, 1);
+            const popScale = (state === 'fruited' && !REDUCE_MOTION) ? 1 + CELEBRATION.popSize * Math.sin(Math.PI * pt) * (1 - pt * 0.3) : 1;
+            const h = FRUIT_IMG_HEIGHT * body.size * (0.55 + 0.45 * eased) * popScale;
             const w = h * (img.width / img.height);
 
             // p5のimage()とtint()は画質が落ちやすいので、キャンバスに直接描く
@@ -1511,6 +1614,86 @@
         }
       }
 
+      // ===== 完成の演出 =====
+      // 子実体ができた瞬間に、①光の輪が広がる ②子実体がぽんと弾む ③胞子がふわっと舞い上がる。
+      // その後も、ときどき胞子が1粒ずつ舞い続ける。(胞子は、子実体の中にできて、風にのって広がる)
+      const CELEBRATION = {
+        sporesPerBody: 14,   // 完成の瞬間に、1つの子実体から出る胞子の数
+        idleEvery: 12,       // そのあと、何フレームごとに1粒出すか(大きいほど、まばら)
+        maxSpores: 170,      // 胞子の数の上限
+        ringSec: 1.8,        // 光の輪が広がる時間(秒)
+        popSec: 0.9,         // 弾む時間(秒)
+        popSize: 0.12        // 弾むときの大きさの増え方(0.12で12%)
+      };
+
+      function spawnSpore(body, burst) {
+        if (spores.length >= CELEBRATION.maxSpores) return;
+        const h = FRUIT_IMG_HEIGHT * body.size;
+        const ang = -Math.PI / 2 + random(-1.1, 1.1);
+        const sp = burst ? random(0.3, 1.0) : random(0.15, 0.45);
+        spores.push({
+          x: body.x + random(-6, 6),
+          y: body.y - h * 0.85 + random(-4, 4),
+          vx: Math.cos(ang) * sp,
+          vy: Math.sin(ang) * sp,
+          age: 0,
+          life: random(150, 270),
+          size: random(1.6, 3.6),
+          phase: random(TWO_PI)
+        });
+      }
+
+      function burstSpores() {
+        fruitedAt = millis();
+        if (REDUCE_MOTION) return;
+        for (const body of fructificationBodies) {
+          for (let i = 0; i < CELEBRATION.sporesPerBody; i++) spawnSpore(body, true);
+        }
+      }
+
+      function drawSpores() {
+        if (state === 'fruited' && !REDUCE_MOTION && frameCount % CELEBRATION.idleEvery === 0 && fructificationBodies.length > 0) {
+          spawnSpore(fructificationBodies[floor(random(fructificationBodies.length))], false);
+        }
+        noStroke();
+        for (let i = spores.length - 1; i >= 0; i--) {
+          const s = spores[i];
+          s.age += 1;
+          if (s.age >= s.life || Math.hypot(s.x - dishCenter.x, s.y - dishCenter.y) > dishRadius * 0.96) {
+            spores.splice(i, 1);
+            continue;
+          }
+          s.vy *= 0.995;
+          s.x += s.vx + Math.sin(s.age * 0.04 + s.phase) * 0.18; // ゆらゆら揺れながら
+          s.y += s.vy - 0.05;                                      // ゆっくり上へ
+          const t = s.age / s.life;
+          const a = Math.min(1, s.age / 18) * (1 - t) * 215;       // ふわっと現れて、すっと消える
+          fill(255, 244, 205, a * 0.22);
+          circle(s.x, s.y, s.size * 3.2);                          // やわらかい光のにじみ
+          fill(255, 250, 228, a);
+          circle(s.x, s.y, s.size);
+        }
+      }
+
+      // シャーレの中心から、金色の光の輪がすうっと広がる(1回だけ)
+      function drawCelebrationRing() {
+        if (REDUCE_MOTION || state !== 'fruited') return;
+        const t = (millis() - fruitedAt) / 1000 / CELEBRATION.ringSec;
+        if (t < 0 || t >= 1) return;
+        const e = 1 - Math.pow(1 - t, 3);   // 最初は速く、だんだんゆっくり
+        const fade = Math.pow(1 - t, 1.6);
+        noFill();
+        stroke(255, 238, 170, fade * 170);
+        strokeWeight(3 + 9 * (1 - t));
+        circle(dishCenter.x, dishCenter.y, dishRadius * 2 * (0.12 + 0.88 * e));
+        stroke(255, 238, 170, fade * 70);
+        strokeWeight(2);
+        circle(dishCenter.x, dishCenter.y, dishRadius * 2 * (0.05 + 0.88 * Math.max(0, e - 0.12)));
+        noStroke();
+        fill(255, 240, 190, fade * 28);   // シャーレ全体が、ほんのり明るくなる
+        circle(dishCenter.x, dishCenter.y, dishRadius * 2 * 0.98);
+      }
+
       function easeInOutCubic(t) {
         return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       }
@@ -1522,7 +1705,9 @@
         constrainSlimeInsideDish();
         updateTimeDisplay();
         drawSlime();
+        drawCelebrationRing();
         drawFructification();
+        drawSpores();
         drawFood();
         drawParticles();
         drawFlash();
@@ -1531,6 +1716,7 @@
 
       function windowResized() {
         syncCanvasSize();
+        fitHelpPanel();
       }
 
       // 画面の表示領域とキャンバスの大きさを常に一致させる。
@@ -1561,6 +1747,7 @@
         for (const f of foods) { f.x = mx(f.x); f.y = my(f.y); }
         for (const b of fructificationBodies) { b.x = mx(b.x); b.y = my(b.y); }
         for (const q of particles) { q.x = mx(q.x); q.y = my(q.y); }
+        for (const q of spores) { q.x = mx(q.x); q.y = my(q.y); }
       }
     </script>
   </body>
