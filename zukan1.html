@@ -1455,6 +1455,7 @@
           else if (!competent) msg = 'エサがなくなりました。|変形体は動き続けますが、|少しずつ体が細くなり、|胞子をつくる準備が|体の中で進みます。';
           else msg = '胞子をつくる準備ができました。|短い光の刺激が|引き金になります。';
           btn.disabled = !competent;
+          btn.style.display = competent ? 'inline-flex' : 'none'; // 準備ができるまで、光のボタンは出さない
         } else if (state === 'fructifying') {
           const h = ((millis() - fructificationStart) / 1000) * HOURS_PER_SEC;
           msg = h < MORPH_START_H
