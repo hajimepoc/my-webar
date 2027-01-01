@@ -597,8 +597,13 @@
       };
 
       // シャーレの大きさと位置(画面の短辺に対する割合)
-      const DISH_SCALE = 0.58;    // シャーレの直径。大きくすると画面いっぱいになる
-      const DISH_CENTER_Y = 0.47; // シャーレの中心の高さ(0.5が真ん中。小さいほど上に寄る)
+      const DISH_SCALE = 0.62;    // シャーレの直径(画面の短い辺に対する割合)。大きくすると、上に広がる(下端は動かない)
+      const DISH_CENTER_Y = 0.47; // 下端の基準にだけ使う値。変えなければ、下端の位置は、そのまま
+      const DISH_BOTTOM_SCALE = 0.58; // 下端の基準にだけ使う値(以前の大きさ)。下端の位置を変えたいときだけ触る
+      // シャーレの下端の高さ。以前の大きさ・位置のときの下端に固定している
+      function dishBottomY() {
+        return height * DISH_CENTER_Y + min(width, height) * DISH_BOTTOM_SCALE * 0.5;
+      }
 
       let slimeNodes = [];
       let slimeEdges = [];
@@ -758,8 +763,8 @@
         canvasParent.addEventListener('pointerdown', handlePointerDown);
 
         dishCenter.x = width * 0.5;
-        dishCenter.y = height * DISH_CENTER_Y;
         dishRadius = min(width, height) * DISH_SCALE * 0.5;
+        dishCenter.y = dishBottomY() - dishRadius; // 下端の位置は変えずに、半径だけ変える
 
         observationStartedAt = performance.now();
         resetGame();
@@ -1734,8 +1739,8 @@
 
         resizeCanvas(w, h);
         dishCenter.x = width * 0.5;
-        dishCenter.y = height * DISH_CENTER_Y;
         dishRadius = min(width, height) * DISH_SCALE * 0.5;
+        dishCenter.y = dishBottomY() - dishRadius; // 下端の位置は変えずに、半径だけ変える
 
         // 既にある変形体・エサ・子実体も、新しいシャーレの位置と大きさに合わせて動かす
         // (縦横に均等な倍率で動かすので、形はゆがまない)
